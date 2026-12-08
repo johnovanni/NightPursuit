@@ -36,6 +36,9 @@ public sealed class Loadout
     /// <summary>Oil, then smoke, then caltrops, then oil again.</summary>
     public void CycleRear() => SelectedRear = (RearWeapon)(((int)SelectedRear + 1) % 3);
 
+    /// <summary>Selects a rear weapon directly (the phone's FIRE button).</summary>
+    public void SelectRear(RearWeapon w) => SelectedRear = w;
+
     /// <summary>Adds charges of a weapon; returns how many fitted. Armor is not a weapon, so it returns 0.</summary>
     public int Restock(SupplyItem item, int amount) => item switch
     {

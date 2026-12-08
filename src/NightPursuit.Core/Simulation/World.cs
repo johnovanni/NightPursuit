@@ -553,6 +553,9 @@ public sealed partial class World
             case ActionKind.CycleRear:
                 CycleRear();
                 break;
+            case ActionKind.SelectRear:
+                if (a.Value is >= 0 and <= 2) Loadout.SelectRear((RearWeapon)a.Value);
+                break;
             case ActionKind.FireMissile:
                 FireMissile();
                 break;

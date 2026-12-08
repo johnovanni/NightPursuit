@@ -60,6 +60,34 @@ public class RearWeaponTests
     }
 
     [Fact]
+    public void SelectRear_SetsSelection()
+    {
+        var l = new Loadout(new LoadoutDefinition(4, 1, 1, 1, 1));
+        l.SelectRear(RearWeapon.Smoke);
+        Assert.Equal(RearWeapon.Smoke, l.SelectedRear);
+    }
+
+    [Fact]
+    public void World_SelectRearAction_SelectsCaltrops()
+    {
+        var w = W();
+        w.Handle(new GameAction(ActionKind.SelectRear, (int)RearWeapon.Caltrops));
+        Assert.Equal(RearWeapon.Caltrops, w.Loadout.SelectedRear);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void SelectRear_OutOfRange_IsIgnored(int value)
+    {
+        var w = W();
+        w.Handle(new GameAction(ActionKind.SelectRear, (int)RearWeapon.Smoke));
+        w.Handle(new GameAction(ActionKind.SelectRear, value));
+        Assert.Equal(RearWeapon.Smoke, w.Loadout.SelectedRear);
+    }
+
+    [Fact]
     public void Smoke_drops_6_m_behind_drifting_at_half_speed()
     {
         var w = W();
