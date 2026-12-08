@@ -17,6 +17,12 @@ better. If it gets more than 600 m ahead, "BOSS GETTING AWAY" counts down 20 sec
 mission fails and starts again from its briefing, you keep your points and lose a spare car, and with none left the
 game is over. Every 25,000 points earns an extra car (up to 5 spare cars).
 
+## The shared renderer
+
+The line-art drawing (the road, cars, radar and HUD) lives in `src/NightPursuit.Render`, a library that does not use WPF.
+The Windows game draws through a small WPF adapter and looks exactly as before. The point is a phone-browser version,
+which is coming and will draw the same scenes with the same code.
+
 ## Releases
 
 Push a version tag (for example `v0.1.0`) and `.github/workflows/release.yml` tests and publishes the game,

@@ -55,7 +55,9 @@ jobs:
           "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Test
-        run: dotnet test tests/NightPursuit.Core.Tests/NightPursuit.Core.Tests.csproj -c Release
+        run: |
+          dotnet test tests/NightPursuit.Core.Tests/NightPursuit.Core.Tests.csproj -c Release
+          dotnet test tests/NightPursuit.Phone.Tests/NightPursuit.Phone.Tests.csproj -c Release
 
       # The mission files under content/ are copied next to the exe, which is where the game reads them.
       - name: Publish
@@ -81,6 +83,7 @@ jobs:
             ${{ github.workspace }}\publish\NightPursuit.exe
             ${{ github.workspace }}\publish\NightPursuit.dll
             ${{ github.workspace }}\publish\NightPursuit.Core.dll
+            ${{ github.workspace }}\publish\NightPursuit.Render.dll
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
@@ -89,7 +92,7 @@ jobs:
         if: env.SIGN == 'true'
         shell: pwsh
         run: |
-          $bad = 'NightPursuit.exe', 'NightPursuit.dll', 'NightPursuit.Core.dll' |
+          $bad = 'NightPursuit.exe', 'NightPursuit.dll', 'NightPursuit.Core.dll', 'NightPursuit.Render.dll' |
             ForEach-Object { Get-AuthenticodeSignature "publish\$_" } |
             Where-Object Status -ne 'Valid'
           if ($bad) { $bad | Format-Table Path, Status, StatusMessage; throw 'Signature check failed.' }

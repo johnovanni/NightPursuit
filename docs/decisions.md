@@ -1866,12 +1866,37 @@ to WPF the first time they are drawn and kept; rectangles and ellipses (which ca
 drawn three times for the glow. Everything handed to WPF is frozen, which is cheaper for WPF to draw and looks identical.
 *Cost to change:* small.
 
-**D207. The lighter glow settings change only the three-layer line art.** `GlowQuality` (for a slow phone) drops the halo,
-or draws the glow at half strength, wherever the line art draws its three layers. The two-layer neon strokes (radar marks,
-light bars) and the boss's shield band are left as they are; they are few. Windows always draws the full glow.
-*Cost to change:* small.
+**D207. The lighter glow settings change the line art, light bars included.** `GlowQuality` (for a slow phone) drops the halo,
+or draws the glow at half strength, wherever the line art draws its layers through `LineArt.Draw`; the police light bars do
+too (they use `LineArt.Detail`). Only the two-layer neon strokes (`LineBatch.Draw` with a `NeonPen`) are left as they are:
+the radar marks and the edge warning arrows. They are few. Windows always draws the full glow. *Cost to change:* small.
 
 **D208. Leaving out the weapon panel does not move anything else yet.** With the weapon panel hidden (the phone's HUD), the
 help box and the left warning arrow still keep clear of where the panel would be. Whether the phone wants them moved is a
 layout question for its own task. The boss bar's rectangle is reported to the phone only while the bar shows.
 *Cost to change:* small.
+
+**D209. Windows is proven unchanged by hashes, not by eye.** `tools/phone/baseline.ps1` renders 596 frames (every scene
+at three sizes, with the glow and detail variants) and records a SHA-256 of each PNG. The run on the finished renderer
+(`snapshots/phone-after`) is byte-identical to the second baseline run of the unchanged game (`snapshots/phone-baseline-2`):
+596 of 596 hashes the same (checked with `diff` of the two `hashes.txt`). *Cost to change:* none.
+
+**D210. WPF's own anti-aliasing differs a little between two runs of the same game.** The first baseline run
+(`snapshots/phone-baseline`) differs from the second in 67 files, by at most 7 pixels each, with no code change in between.
+Nine of them are more than the compare tool's 10-pixel allowance against run 1, but they match run 2 exactly. So run 1 was
+treated as noisy, and the comparison is against run 2, which the finished code matches exactly. The noisy files are listed
+in `snapshots/nondeterministic-files.txt`. *Cost to change:* none.
+
+**D211. Drawing is not slower.** The same performance scene (600 frames at 1280x720): `OnRender` mean 2.822 ms and 95th
+percentile 5.560 ms after, against 3.411 / 6.431 ms (run 1) and 3.476 / 5.920 ms (run 2) before. Faster, not slower, which
+fits the converted-once brushes, pens and shapes of D206 (I did not isolate the cause). The budget is a mean under 8 ms.
+*Cost to change:* none.
+
+**D212. Two merges.** Merge 1 (the shared renderer, Part A, branch `phone-1-shared-renderer`) goes into main first, on its
+own: it changes nothing a Windows player can see and is proven by D209 to D211. The phone itself (Part B) is merge 2, so
+a problem in the phone work cannot hold up or undo the renderer move. The release workflow now signs and verifies
+`NightPursuit.Render.dll` as well, and its test step runs both test projects. *Cost to change:* none.
+
+**Checks only you can do (Task 4).** Play the Proving Ground once on Windows
+(`dotnet run -c Release --project src/NightPursuit.App -- --mission proving-ground`) and see that it looks and feels as
+before. I did not launch the game in this task; the proof above is from the rendered frames and the performance run only.
