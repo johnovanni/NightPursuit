@@ -1,0 +1,79 @@
+namespace NightPursuit.Phone;
+
+/// <summary>Steer -1..1 (+1 = right), Gas and Brake 0..1; the two angles are relative to the calibrated neutral.</summary>
+public readonly record struct TiltReading(double Steer, double Gas, double Brake, double WheelDeg, double PitchDeg);
+
+/// <summary>
+/// Turns phone motion into steering and pedals. Inputs are <c>DeviceMotionEvent.accelerationIncludingGravity</c>
+/// (W3C device frame: x right, y up of the portrait screen, z out of the screen; at rest the reading points up)
+/// and <c>screen.orientation.angle</c>. The phone is held sideways like a wheel: turning it clockwise steers right,
+/// tilting the top edge away is gas, toward you is brake.
+/// </summary>
+public sealed class TiltMapper
+{
+    public const double SteerDeadDeg = 3, SteerFullDeg = 30, PitchDeadDeg = 5, PitchFullDeg = 25, SmoothingSeconds = 0.03;
+
+    double _wheel0, _pitch0;
+    double _steer, _gas, _brake;
+    double _tSteer, _tGas, _tBrake, _wheelRel, _pitchRel;
+    bool _inverted;
+
+    public bool Calibrated { get; private set; }
+
+    /// <summary>Takes the current pose as neutral. Also detects browsers that report gravity with the opposite sign.</summary>
+    public void Calibrate(double ax, double ay, double az, double screenAngleDeg)
+    {
+        if (!TryAngles(ax, ay, az, screenAngleDeg, out double wheel, out double pitch, out double sy)) return;
+        // Held like a wheel the OS keeps the screen content upright, so "up" has sy > 0 in the landscape screen frame.
+        _inverted = sy < 0;
+        if (_inverted && !TryAngles(-ax, -ay, -az, screenAngleDeg, out wheel, out pitch, out _)) return;
+        _wheel0 = wheel;
+        _pitch0 = pitch;
+        _steer = _gas = _brake = 0;
+        _tSteer = _tGas = _tBrake = _wheelRel = _pitchRel = 0;
+        Calibrated = true;
+    }
+
+    public TiltReading Map(double ax, double ay, double az, double screenAngleDeg, double dt)
+    {
+        if (!Calibrated) return default;
+        if (_inverted) { ax = -ax; ay = -ay; az = -az; }
+        if (TryAngles(ax, ay, az, screenAngleDeg, out double wheel, out double pitch, out _))
+        {
+            double d = Wrap180(wheel - _wheel0), p = pitch - _pitch0;
+            _wheelRel = d;
+            _pitchRel = p;
+            _tSteer = Math.Sign(d) * Math.Clamp((Math.Abs(d) - SteerDeadDeg) / (SteerFullDeg - SteerDeadDeg), 0, 1);
+            _tGas = Math.Clamp((p - PitchDeadDeg) / (PitchFullDeg - PitchDeadDeg), 0, 1);
+            _tBrake = Math.Clamp((-p - PitchDeadDeg) / (PitchFullDeg - PitchDeadDeg), 0, 1);
+        }
+        // A zero-length reading keeps the previous target.
+        double k = dt <= 0 ? 0 : 1 - Math.Exp(-dt / SmoothingSeconds);
+        _steer += (_tSteer - _steer) * k;
+        _gas += (_tGas - _gas) * k;
+        _brake += (_tBrake - _brake) * k;
+        return new TiltReading(_steer, _gas, _brake, _wheelRel, _pitchRel);
+    }
+
+    static bool TryAngles(double ax, double ay, double az, double screenAngleDeg, out double wheel, out double pitch, out double sy)
+    {
+        wheel = pitch = sy = 0;
+        double len = Math.Sqrt(ax * ax + ay * ay + az * az);
+        if (!(len > 1e-9)) return false;
+        double ux = ax / len, uy = ay / len, uz = az / len;
+        double th = screenAngleDeg * Math.PI / 180, c = Math.Cos(th), s = Math.Sin(th);
+        double sx = ux * c - uy * s;
+        sy = ux * s + uy * c;
+        wheel = Math.Atan2(-sx, sy) * 180 / Math.PI;
+        pitch = Math.Atan2(uz, Math.Sqrt(sx * sx + sy * sy)) * 180 / Math.PI;
+        return true;
+    }
+
+    static double Wrap180(double deg)
+    {
+        deg %= 360;
+        if (deg > 180) deg -= 360;
+        else if (deg <= -180) deg += 360;
+        return deg;
+    }
+}

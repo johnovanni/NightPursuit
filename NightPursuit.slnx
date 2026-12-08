@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/NightPursuit.App/NightPursuit.App.csproj" />
     <Project Path="src/NightPursuit.Core/NightPursuit.Core.csproj" />
+    <Project Path="src/NightPursuit.Phone/NightPursuit.Phone.csproj" />
     <Project Path="src/NightPursuit.Render/NightPursuit.Render.csproj" />
   </Folder>
   <Folder Name="/tests/">

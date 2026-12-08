@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>NightPursuit.Phone</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NightPursuit.Core\NightPursuit.Core.csproj" />
+    <ProjectReference Include="..\NightPursuit.Render\NightPursuit.Render.csproj" />
+  </ItemGroup>
+</Project>
