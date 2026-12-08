@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/NightPursuit.App/NightPursuit.App.csproj" />
     <Project Path="src/NightPursuit.Core/NightPursuit.Core.csproj" />
+    <Project Path="src/NightPursuit.Render/NightPursuit.Render.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NightPursuit.Core.Tests/NightPursuit.Core.Tests.csproj" />
+    <Project Path="tests/NightPursuit.Phone.Tests/NightPursuit.Phone.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/SynthSounds/SynthSounds.csproj" />
