@@ -5,7 +5,11 @@ public enum SweepDirection { Counterclockwise, Clockwise }
 /// <summary>Only the mode the renderers use: the first shape with the second cut out.</summary>
 public enum GeometryCombineMode { Exclude }
 
-/// <summary>A shape to fill, stroke or clip with. <see cref="Freezable.Native"/> caches the surface's converted shape.</summary>
+/// <summary>
+/// A shape to fill, stroke or clip with. <see cref="Freezable.Native"/> caches the surface's converted shape.
+/// Fills use the even-odd rule, WPF's default for <see cref="StreamGeometry"/> and the rule the Windows game draws with: where
+/// figures overlap, the overlap is left unfilled. A drawing surface must fill the same way (on a canvas, <c>fill("evenodd")</c>).
+/// </summary>
 public abstract class Geometry : Freezable
 {
 }
@@ -56,10 +60,12 @@ public sealed class StreamGeometry : Geometry
 
     public IReadOnlyList<PathFigure> Figures => _figures;
 
-    /// <summary>Starts (or continues) describing the shape. A frozen geometry cannot be opened.</summary>
+    /// <summary>Starts describing the shape afresh: as in WPF, figures from an earlier <see cref="Open"/> are replaced. A frozen geometry cannot be opened.</summary>
     public StreamGeometryContext Open()
     {
         WritePreamble();
+        _figures.Clear();
+        Native = null;
         return new StreamGeometryContext(_figures);
     }
 }

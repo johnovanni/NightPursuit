@@ -16,4 +16,7 @@
     <ProjectReference Include="..\..\src\NightPursuit.Render\NightPursuit.Render.csproj" />
     <!-- Task 6 adds the Phone project reference here. -->
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\content\missions\*.json" Link="content\missions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

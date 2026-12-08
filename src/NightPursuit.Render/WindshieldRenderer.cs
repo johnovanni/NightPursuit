@@ -1,8 +1,7 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Cracks in the driver's windshield. They appear and spread as the car's worst damage grows
@@ -25,7 +24,7 @@ internal static class WindshieldRenderer
     static int _seed = int.MinValue;
     static Impact[] _impacts = [];
 
-    public static void Draw(DrawingContext dc, HudLayout l, PlayerCar player)
+    public static void Draw(IDrawingContext dc, HudLayout l, PlayerCar player)
     {
         double damage = player.WorstDamage;
         if (damage < Thresholds[0]) return;

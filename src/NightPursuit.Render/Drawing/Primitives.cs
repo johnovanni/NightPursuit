@@ -1,9 +1,9 @@
 namespace NightPursuit.Render.Drawing;
 
-// WPF-free lookalikes of System.Windows.Point, Vector, Size and Rect. Only the members the line-art renderers use are here,
+// WPF-free lookalikes of WPF's Point, Vector, Size and Rect. Only the members the line-art renderers use are here,
 // with the same meaning as in WPF, so the renderers move over with little more than a change of `using`.
 
-/// <summary>A position (like <c>System.Windows.Point</c>).</summary>
+/// <summary>A position (like WPF's <c>Point</c>).</summary>
 public readonly record struct Point(double X, double Y)
 {
     /// <summary>The offset from <paramref name="b"/> to <paramref name="a"/>.</summary>
@@ -11,7 +11,7 @@ public readonly record struct Point(double X, double Y)
     public static Point operator +(Point p, Vector v) => new(p.X + v.X, p.Y + v.Y);
 }
 
-/// <summary>An offset (like <c>System.Windows.Vector</c>).</summary>
+/// <summary>An offset (like WPF's <c>Vector</c>).</summary>
 public record struct Vector(double X, double Y)
 {
     public readonly double Length => Math.Sqrt(X * X + Y * Y);
@@ -29,9 +29,10 @@ public record struct Vector(double X, double Y)
 
     public static Vector operator *(Vector v, double k) => new(v.X * k, v.Y * k);
     public static Vector operator +(Vector a, Vector b) => new(a.X + b.X, a.Y + b.Y);
+    public static Vector operator -(Vector a, Vector b) => new(a.X - b.X, a.Y - b.Y);
 }
 
-/// <summary>A width and height, neither negative (like <c>System.Windows.Size</c>).</summary>
+/// <summary>A width and height, neither negative (like WPF's <c>Size</c>).</summary>
 public readonly record struct Size
 {
     public Size(double width, double height)
@@ -46,7 +47,7 @@ public readonly record struct Size
 }
 
 /// <summary>
-/// A rectangle (like <c>System.Windows.Rect</c>): width and height cannot be negative, <see cref="Empty"/> has infinite
+/// A rectangle (like WPF's <c>Rect</c>): width and height cannot be negative, <see cref="Empty"/> has infinite
 /// negative size, and <c>default</c> is a zero-size rectangle that is not empty. Edges count as inside.
 /// </summary>
 public struct Rect : IEquatable<Rect>

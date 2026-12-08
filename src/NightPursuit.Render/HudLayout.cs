@@ -1,17 +1,15 @@
-using System.Globalization;
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Screen size, a scale factor (1 at 1280x720) and text drawing for one frame of screen-space drawing.
 /// Everything in the HUD positions itself from these, so it follows the window size.
+/// Text is Consolas (bold or regular) on Windows; the drawing surface given to <see cref="Begin"/> measures it.
 /// </summary>
-internal sealed class HudLayout
+public sealed class HudLayout
 {
-    static readonly Typeface Bold = new(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    static readonly Typeface Regular = new("Consolas");
+    IDrawingContext? _surface;
 
     public double Width { get; private set; }
     public double Height { get; private set; }
@@ -24,8 +22,10 @@ internal sealed class HudLayout
     /// <summary>Screen row of the top of the hood.</summary>
     public double HoodTop => Height * 0.86;
 
-    public void Begin(double width, double height, double dpi)
+    /// <summary>Starts a frame: <paramref name="surface"/> is what this frame draws on, and what <see cref="TextWidth"/> measures with.</summary>
+    public void Begin(IDrawingContext surface, double width, double height, double dpi)
     {
+        _surface = surface;
         Width = width;
         Height = height;
         HalfWidth = width / 2;
@@ -42,19 +42,27 @@ internal sealed class HudLayout
     /// <summary>How much more room <see cref="T"/> takes than <see cref="S"/>: 0 at TextScale 1.</summary>
     public double Grow(double v) => v * K * (TextScale - 1);
 
-    public void Text(DrawingContext dc, string s, double x, double y, double size, Brush brush,
+    public void Text(IDrawingContext dc, string s, double x, double y, double size, Brush brush,
                      TextAlignment align = TextAlignment.Left, bool bold = false, bool scaled = true)
     {
-        var ft = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                                   bold ? Bold : Regular, Math.Max(8, size * K * (scaled ? TextScale : 1)), brush, Dpi);
-        double dx = align switch { TextAlignment.Center => -ft.Width / 2, TextAlignment.Right => -ft.Width, _ => 0 };
-        dc.DrawText(ft, new Point(x + dx, y));
+        var style = Style(size, bold, scaled, brush);
+        double dx = align switch
+        {
+            TextAlignment.Center => -dc.MeasureText(s, style).Width / 2,
+            TextAlignment.Right => -dc.MeasureText(s, style).Width,
+            _ => 0,
+        };
+        dc.DrawText(s, new Point(x + dx, y), style);
     }
 
     /// <summary>How wide <see cref="Text"/> would draw <paramref name="s"/>, in pixels.</summary>
     public double TextWidth(string s, double size, bool bold = false, bool scaled = true) =>
-        new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                          bold ? Bold : Regular, Math.Max(8, size * K * (scaled ? TextScale : 1)), Brushes.White, Dpi).WidthIncludingTrailingWhitespace;
+        (_surface ?? throw new InvalidOperationException("Call Begin before measuring text."))
+            .MeasureText(s, Style(size, bold, scaled, Brushes.White)).WidthIncludingTrailingWhitespace;
+
+    /// <summary>The text style <see cref="Text"/> draws in: never below 8 pixels, at the screen's pixels per DIP.</summary>
+    TextStyle Style(double size, bool bold, bool scaled, Brush brush) =>
+        new(Math.Max(8, size * K * (scaled ? TextScale : 1)), bold, brush);
 
     /// <summary>
     /// The size (in the units <see cref="Text"/> takes) at which <paramref name="s"/> fits in <paramref name="room"/> pixels: <paramref name="size"/>
@@ -67,6 +75,6 @@ internal sealed class HudLayout
     }
 
     /// <summary>Bold text centred on the screen at row <paramref name="y"/> (pixels).</summary>
-    public void Centered(DrawingContext dc, string s, double y, double size, Brush brush) =>
+    public void Centered(IDrawingContext dc, string s, double y, double size, Brush brush) =>
         Text(dc, s, HalfWidth, y, size, brush, TextAlignment.Center, true);
 }

@@ -1,11 +1,12 @@
-using System.Windows;
 using NightPursuit.Core.Road;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Core.Weapons;
 
-namespace NightPursuit.App.Rendering;
+using NightPursuit.Render.Drawing;
+
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Turns road coordinates into screen points for one frame (70 degree field of view, eye 1.15 m above the road),

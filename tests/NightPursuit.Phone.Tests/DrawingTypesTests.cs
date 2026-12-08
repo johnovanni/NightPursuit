@@ -170,7 +170,7 @@ public class DrawingTypesTests
         copy.DashCap = PenLineCap.Round;
         copy.DashStyle = new DashStyle(new[] { 1.0, 3.0 }, 0);
         Assert.Equal(2, pen.Thickness);
-        Assert.Equal(PenLineCap.Flat, pen.DashCap);
+        Assert.Equal(PenLineCap.Square, pen.DashCap);   // WPF's default dash cap
         Assert.Same(DashStyles.Dash, pen.DashStyle);
         Assert.Same(brush, copy.Brush);
         Assert.Equal(PenLineCap.Round, copy.StartLineCap);
@@ -191,7 +191,46 @@ public class DrawingTypesTests
     public void DashStyles_Dash_Is_TwoOnTwoOff()
     {
         Assert.Equal(new[] { 2.0, 2.0 }, DashStyles.Dash.Dashes);
-        Assert.Equal(0, DashStyles.Dash.Offset);
+        Assert.Equal(1, DashStyles.Dash.Offset);   // WPF's DashStyles.Dash starts 1 thickness into the pattern (checked against WPF)
+    }
+
+    [Fact]
+    public void Pen_Defaults_MatchWpf()
+    {
+        // Checked against WPF's own Pen on 2026-12-08: StartLineCap Flat, EndLineCap Flat, DashCap Square, LineJoin Miter.
+        var pen = new Pen(Brushes.White, 1);
+        Assert.Equal(PenLineCap.Flat, pen.StartLineCap);
+        Assert.Equal(PenLineCap.Flat, pen.EndLineCap);
+        Assert.Equal(PenLineCap.Square, pen.DashCap);
+        Assert.Equal(PenLineJoin.Miter, pen.LineJoin);
+        Assert.Null(pen.DashStyle);
+    }
+
+    [Fact]
+    public void StreamGeometry_Open_Again_ReplacesFigures()
+    {
+        // As in WPF: a second Open starts the shape afresh rather than adding to it, and drops any converted copy.
+        var geo = new StreamGeometry();
+        using (var c = geo.Open())
+        {
+            c.BeginFigure(new Point(0, 0), false, false);
+            c.LineTo(new Point(1, 1), true, false);
+        }
+        geo.Native = "stale";
+        using (var c = geo.Open())
+        {
+            c.BeginFigure(new Point(5, 5), false, false);
+            c.LineTo(new Point(6, 6), true, false);
+        }
+        var figure = Assert.Single(geo.Figures);
+        Assert.Equal(new Point(5, 5), figure.StartPoint);
+        Assert.Null(geo.Native);
+    }
+
+    [Fact]
+    public void Vector_Minus_Vector()
+    {
+        Assert.Equal(new Vector(2, -3), new Vector(5, 1) - new Vector(3, 4));
     }
 
     [Fact]

@@ -1,6 +1,4 @@
-using System.Globalization;
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Drivers;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Missions;
@@ -8,7 +6,7 @@ using NightPursuit.Core.Road;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Enemy cars seen from behind. Each kind has its own outline as well as its own colour: a sedan (Runner),
@@ -25,7 +23,7 @@ public static class VehicleRenderer
     /// Draws every visible enemy car, wreck, roadblock barrier and speed trap, far to near, so nearer black bodies hide farther
     /// things (a far car must not paint over a nearer wreck or barrier). The flat road markings are painted before this call.
     /// </summary>
-    public static void DrawAll(DrawingContext dc, Projector p, World w)
+    public static void DrawAll(IDrawingContext dc, Projector p, World w)
     {
         var items = Items;
         items.Clear();
@@ -51,7 +49,7 @@ public static class VehicleRenderer
     static readonly List<DrawItem> Items = new();   // reused every frame (drawing happens on the UI thread only)
     static readonly Comparison<DrawItem> FarToNear = static (a, b) => b.Distance.CompareTo(a.Distance);
 
-    public static void DrawRear(DrawingContext dc, Projector p, AgentCar car, double time, BossFinale? finale = null)
+    public static void DrawRear(IDrawingContext dc, Projector p, AgentCar car, double time, BossFinale? finale = null)
     {
         // The beaten boss is drawn through its crash until it blows up (the finale).
         var crash = finale is { Exploded: false, Skipped: false } f && f.BossId == car.Id ? f : null;
@@ -148,10 +146,9 @@ public static class VehicleRenderer
 
     const double PunctureWobbleDegrees = 6, PunctureWobbleHz = 1.5;   // the same 1.5 Hz sway the car steers with (World.PuncturedIntent)
     static readonly double[] PlateHeights = { 0.78, 1.1 };
-    static readonly Typeface TagFont = new(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     /// <param name="spinningLook">Draws the spin's lean and narrowing whatever the car's state (the boss's crash); null uses its state.</param>
-    internal static void Body(DrawingContext dc, AgentCar car, double spinAngle, Point g, double s, double time, double fade, bool? spinningLook = null)
+    internal static void Body(IDrawingContext dc, AgentCar car, double spinAngle, Point g, double s, double time, double fade, bool? spinningLook = null)
     {
         bool spinning = spinningLook ?? car.State == VehicleState.Spinning;
         double tilt = spinning ? Math.Sin(spinAngle) * 25 : 0;
@@ -429,7 +426,7 @@ public static class VehicleRenderer
     /// Both halves glow. Drawn after the body fill, so the outline cannot hide it. <paramref name="roof"/> is the outline's
     /// last point (the roof's half-width fraction and height).
     /// </summary>
-    static void LightBar(DrawingContext dc, Func<double, double, Point> P, (double X, double Y) roof, double time, double s, double fade)
+    static void LightBar(IDrawingContext dc, Func<double, double, Point> P, (double X, double Y) roof, double time, double s, double fade)
     {
         double half = 0.6 * roof.X, top = roof.Y + Math.Max(0.12, 3.0 / s);   // at least 3 px tall at any distance
         foreach (int side in Projector.Sides)
@@ -445,7 +442,7 @@ public static class VehicleRenderer
     /// A dropper's chute: a down chevron centred on <paramref name="x"/> (a fraction of the half-width), from just above
     /// the road to under the bumper; bright and filled while <paramref name="arming"/>.
     /// </summary>
-    static void Chute(DrawingContext dc, Func<double, double, Point> P, double x, double halfWidth, bool arming, Color colour, double fade)
+    static void Chute(IDrawingContext dc, Func<double, double, Point> P, double x, double halfWidth, bool arming, Color colour, double fade)
     {
         var chute = new StreamGeometry();
         using (var c = chute.Open())
@@ -488,15 +485,15 @@ public static class VehicleRenderer
     static double WedgeHalfWidth(double y) => 1 - 0.5 * (y - 0.62) / (1.6 - 0.62);
 
     /// <summary>The "BOSS" tag above a boss, centred on x; <paramref name="y"/> is its bottom edge, set above the missile LOCK label.</summary>
-    static void BossTag(DrawingContext dc, double x, double y, double s)
+    static void BossTag(IDrawingContext dc, double x, double y, double s)
     {
-        var ft = new FormattedText("BOSS", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, TagFont,
-                                   Math.Clamp(0.55 * s, 12, 30), Neon.TextGold, 1.0);
-        dc.DrawText(ft, new Point(x - ft.Width / 2, y - ft.Height));
+        var style = new TextStyle(Math.Clamp(0.55 * s, 12, 30), Bold: true, Neon.TextGold, ScreenDpi: false);
+        var ft = dc.MeasureText("BOSS", style);
+        dc.DrawText("BOSS", new Point(x - ft.Width / 2, y - ft.Height), style);
     }
 
     /// <summary>A few sparks thrown down and out from the bare rim under one wheel; the pattern comes from the puncture time, so it is the same every frame.</summary>
-    static void TyreSpark(DrawingContext dc, AgentCar car, Point g, double w, double wheel, double fade)
+    static void TyreSpark(IDrawingContext dc, AgentCar car, Point g, double w, double wheel, double fade)
     {
         var sparks = new LineBatch();
         double x = g.X + car.Side * (w / 2), y = g.Y - 0.25 * wheel;

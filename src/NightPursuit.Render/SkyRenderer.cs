@@ -1,8 +1,7 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Road;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>Stars, moon and ridge line, laid out by compass angle so they turn with the road and the car's nose.</summary>
 public static class SkyRenderer
@@ -27,7 +26,7 @@ public static class SkyRenderer
     }
 
     /// <summary>Draws the sky; the moon is skipped where it would sit under <paramref name="keepClear"/> (the top-right readouts).</summary>
-    public static void Draw(DrawingContext dc, Projector p, Track track, Rect keepClear)
+    public static void Draw(IDrawingContext dc, Projector p, Track track, Rect keepClear)
     {
         double heading = track.HeadingAt(p.CamDistance) + p.CamHeading;
         double ppr = p.PxPerRadian, halfW = p.HalfWidth, horizon = p.Horizon;
@@ -68,7 +67,7 @@ public static class SkyRenderer
     /// Two ridges for depth. The far range is taller and dim; the near one is brighter and filled black below its
     /// line, so it hides the far range behind it, as real hills do.
     /// </summary>
-    static void DrawLayeredRidges(DrawingContext dc, Projector p, double heading, double step)
+    static void DrawLayeredRidges(IDrawingContext dc, Projector p, double heading, double step)
     {
         double ppr = p.PxPerRadian, halfW = p.HalfWidth, horizon = p.Horizon;
         double scale = p.Height / 720;

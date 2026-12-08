@@ -1841,3 +1841,37 @@ again for 0.75 s, by which time it is driving off. *Cost to change:* small.
 **D202. An escape on your last car says so.** The game-over screen adds "THE BOSS ESCAPED ON YOUR LAST CAR" in red, so
 the end of the game never comes without a visible reason. *Cost to change:* none.
 
+
+## Phone version (2026-12-08)
+
+Task 3 of the phone plan (branch `phone-1-shared-renderer`): the line-art renderers moved into the WPF-free library
+`NightPursuit.Render`, and the Windows game draws them through a WPF adapter. Task 4 adds the plan-level decisions.
+
+**D203. The heat meter moved with the other renderers.** The plan kept `HeatMeterView.cs` in the Windows app as "a WPF
+element", but it is a plain drawing class that the HUD calls for every frame, so the phone needs it too. It moved to
+`NightPursuit.Render` with the rest; the only WPF element left in `Rendering/` is the game view itself. *Cost to change:* none.
+
+**D204. The stand-in pens match WPF's own defaults, checked against WPF.** A small throwaway program asked WPF: a pen's
+dash ends are square unless set (not flat), and WPF's standard dash pattern starts one thickness into the pattern (not at
+0). The stand-in types now do the same, so a dashed line looks the same on both surfaces. (Today no dashed pen with the
+default ends is drawn on Windows: the hostile outlines set flat ends themselves.) Shapes fill by the even-odd rule, as WPF's
+do; the phone must fill the same way. *Cost to change:* none.
+
+**D205. Text is measured by the surface it is drawn on.** The HUD's text-width sums (fitting a line, sizing a box) need a
+font, so the layout now gets the frame's drawing surface at the start of each frame and asks it. On Windows that is WPF's
+own text layout with the same font, size and screen scale as before, so every width is the same number. *Cost to change:* small.
+
+**D206. The Windows adapter converts each brush, pen and fixed shape once.** The palette's brushes and pens are converted
+to WPF the first time they are drawn and kept; rectangles and ellipses (which cannot change) are converted once even when
+drawn three times for the glow. Everything handed to WPF is frozen, which is cheaper for WPF to draw and looks identical.
+*Cost to change:* small.
+
+**D207. The lighter glow settings change only the three-layer line art.** `GlowQuality` (for a slow phone) drops the halo,
+or draws the glow at half strength, wherever the line art draws its three layers. The two-layer neon strokes (radar marks,
+light bars) and the boss's shield band are left as they are; they are few. Windows always draws the full glow.
+*Cost to change:* small.
+
+**D208. Leaving out the weapon panel does not move anything else yet.** With the weapon panel hidden (the phone's HUD), the
+help box and the left warning arrow still keep clear of where the panel would be. Whether the phone wants them moved is a
+layout question for its own task. The boss bar's rectangle is reported to the phone only while the bar shows.
+*Cost to change:* small.

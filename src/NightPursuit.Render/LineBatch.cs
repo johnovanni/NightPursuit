@@ -1,7 +1,6 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>Collects many line segments into one geometry so a frame needs only a few draw calls.</summary>
 internal sealed class LineBatch
@@ -23,7 +22,7 @@ internal sealed class LineBatch
     }
 
     /// <summary>Draws the batch in a line-art pen (halo, glow and core).</summary>
-    public void Draw(DrawingContext dc, ArtPen pen)
+    public void Draw(IDrawingContext dc, ArtPen pen)
     {
         _ctx.Close();
         if (!_any) return;
@@ -31,7 +30,7 @@ internal sealed class LineBatch
         LineArt.Draw(dc, _geo, pen);
     }
 
-    public void Draw(DrawingContext dc, NeonPen pen)
+    public void Draw(IDrawingContext dc, NeonPen pen)
     {
         _ctx.Close();
         if (!_any) return;

@@ -1,15 +1,14 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Road;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>The black ground, road edges, lane dashes, posts and lamps, and the hiding line for scenery behind hill crests.</summary>
 public static class RoadRenderer
 {
     const double DrawDistance = 1500;
 
-    public static void Draw(DrawingContext dc, Projector p)
+    public static void Draw(IDrawingContext dc, Projector p)
     {
         const double seg = Track.SegmentLength;
         double first = Math.Ceiling((p.CamDistance + 1.5) / seg) * seg;   // samples sit on world segment boundaries

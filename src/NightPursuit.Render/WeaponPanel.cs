@@ -1,10 +1,9 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Core.Weapons;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The weapon readouts down the left edge: guns, the three rear weapons, missiles and the satellite strike.
@@ -25,7 +24,7 @@ internal static class WeaponPanel
     /// <summary>Screen rectangle behind the panel: left edge, from 150 down, 250 wide (at 1280x720 scale). Its rows, pips and width grow with the text size, and it starts lower so it clears the controls lines above it.</summary>
     public static Rect Bounds(HudLayout l) => new(8 * l.K, 150 * l.K + l.Grow(50), l.T(250), l.T(276));
 
-    public static void Draw(DrawingContext dc, HudLayout l, World w)
+    public static void Draw(IDrawingContext dc, HudLayout l, World w, ControlLabels labels)
     {
         double k = l.T(1);   // every row and offset in the panel holds text or lines up with it, so all of it grows
         var b = Bounds(l);
@@ -46,7 +45,7 @@ internal static class WeaponPanel
 
         // REAR: one row per weapon.
         l.Text(dc, "REAR", x, y, 13, Neon.TextCyan, bold: true);
-        l.Text(dc, "X drop   Tab next", right, y, 12, Neon.TextGray, TextAlignment.Right);
+        if (labels.WeaponHint is { } hint) l.Text(dc, hint, right, y, 12, Neon.TextGray, TextAlignment.Right);
         y += 18 * k;
         DrawRearRow(dc, l, "OIL", lo.Oil, lo.SelectedRear == RearWeapon.Oil, Neon.OilFull, Neon.Oil.Core, x, right, y, showRecharge: true);
         y += 28 * k;
@@ -85,7 +84,7 @@ internal static class WeaponPanel
         else l.Text(dc, "NONE", right, y, 13, Neon.TextGray, TextAlignment.Right);
     }
 
-    static void DrawRearRow(DrawingContext dc, HudLayout l, string name, ChargedWeapon weapon, bool selected, Brush fill, Pen pen,
+    static void DrawRearRow(IDrawingContext dc, HudLayout l, string name, ChargedWeapon weapon, bool selected, Brush fill, Pen pen,
                             double x, double right, double y, bool showRecharge)
     {
         double k = l.T(1);
@@ -107,6 +106,6 @@ internal static class WeaponPanel
         else if (weapon.CooldownLeft > 0) l.Text(dc, "WAIT", right - 2 * k, y, 12, Neon.TextAmber, TextAlignment.Right, true);
     }
 
-    static void DrawPip(DrawingContext dc, HudLayout l, Point c, bool filled, Brush fill, Pen pen, double radius = 6) =>
+    static void DrawPip(IDrawingContext dc, HudLayout l, Point c, bool filled, Brush fill, Pen pen, double radius = 6) =>
         dc.DrawEllipse(filled ? fill : null, pen, c, radius * l.T(1), radius * l.T(1));
 }

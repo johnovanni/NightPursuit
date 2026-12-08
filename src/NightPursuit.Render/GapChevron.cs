@@ -1,8 +1,6 @@
-using System.Globalization;
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The green "GAP" chevron flat on the road in a roadblock's open lane, pointing the way you drive. One shared drawing
@@ -15,7 +13,6 @@ internal static class GapChevron
 
     const double MaxDistance = 600;
     const double HalfWidth = 1.8, Length = 3.0, Thickness = 1.0;   // metres, inside a 5 m lane
-    static readonly Typeface Font = new(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     static readonly Brush Fill = Neon.Solid(Neon.Green, 0.35);
 
     /// <summary>Distance ahead of the camera of the chevron for cars <paramref name="carsAhead"/> m ahead (nearest car's centre).</summary>
@@ -29,12 +26,12 @@ internal static class GapChevron
     /// others <see cref="Spacing"/> behind it), centred in the lane at <paramref name="lateral"/>. The word GAP goes above the
     /// first one when <paramref name="label"/> is set.
     /// </summary>
-    public static void Draw(DrawingContext dc, Projector p, double ahead, double lateral, int count = 1, bool label = true)
+    public static void Draw(IDrawingContext dc, Projector p, double ahead, double lateral, int count = 1, bool label = true)
     {
         for (int i = 0; i < count; i++) DrawOne(dc, p, ahead - i * Spacing, lateral, label && i == 0);
     }
 
-    static void DrawOne(DrawingContext dc, Projector p, double ahead, double lateral, bool label)
+    static void DrawOne(IDrawingContext dc, Projector p, double ahead, double lateral, bool label)
     {
         if (ahead < 4 || ahead > MaxDistance) return;
         // A "^" lying on the road: the tip is furthest ahead; the two arms sweep back and out, Thickness apart.
@@ -62,8 +59,9 @@ internal static class GapChevron
         if (label)
         {
             double size = Math.Clamp(0.9 * p.Ppm(depth), 9, 26);
-            var text = new FormattedText("GAP", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, size, Neon.TextGreen, 1.0);
-            dc.DrawText(text, new Point(tip.X - text.Width / 2, tip.Y - text.Height - 2));   // just above the tip
+            var style = new TextStyle(size, Bold: true, Neon.TextGreen, ScreenDpi: false);
+            var text = dc.MeasureText("GAP", style);
+            dc.DrawText("GAP", new Point(tip.X - text.Width / 2, tip.Y - text.Height - 2), style);   // just above the tip
         }
         dc.Pop();
     }

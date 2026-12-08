@@ -1,11 +1,10 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Road;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>The rear-view mirror: the road and the cars behind, as a mirror shows them (a car behind on your right appears on the right).</summary>
 internal static class Mirror
@@ -15,7 +14,7 @@ internal static class Mirror
     /// <summary>The mirror's rectangle, so the world layer can keep clear of it.</summary>
     public static Rect Bounds(HudLayout l) => new(l.HalfWidth - 200 * l.K, 10 * l.K, 400 * l.K, 86 * l.K);
 
-    public static void Draw(DrawingContext dc, HudLayout l, World w, Projector cam)
+    public static void Draw(IDrawingContext dc, HudLayout l, World w, Projector cam)
     {
         var view = cam.View;
         double k = l.K;

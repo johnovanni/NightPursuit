@@ -1,11 +1,10 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Missions;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Everything that tells the driver something happened or is about to: warnings with words and edge arrows,
@@ -20,33 +19,11 @@ internal static class Overlays
 
     static readonly int[] LeftOnly = { -1 }, RightOnly = { 1 };
 
-    /// <summary>The controls help, shared by the intro box here and <see cref="Screens.ControlsScreen"/>. Key-help lines keep their mixed case.</summary>
-    internal static IReadOnlyList<string> HelpLines { get; } = new[]
-    {
-        "NIGHT PURSUIT  -  CONTROLS",
-        "",
-        "DRIVE      W / Up gas     S / Down brake     A D / Left Right steer",
-        "WEAPONS    Space guns (hold)   X / Ctrl drop rear weapon   Tab next rear weapon",
-        "           F missile (locks on ahead)   V satellite strike",
-        "           Steer into a car's side to knock it into a spin",
-        "SPEED      C cruise     F2 ramp pedal     F3 speed lever",
-        "           1-0 lever presets     mouse wheel moves the lever",
-        "GAME       P / Esc pause   F1 controls (pauses)   R restart (practice only)",
-        "           M sound on/off",
-        "HEAT       hurting civilians or police raises heat; drive clean to cool off",
-        "GAMEPAD    right trigger gas     left trigger brake     left stick steer",
-        "           A guns   B drop   X next rear   RB missile   LB strike   Y cruise",
-        "           D-pad up/down lever   Start pause   restart: pause menu (practice)",
-        "MENUS      A select   B back   Start resume",
-        "",
-        "Press gas to start.  F1 shows this again.",
-    };
-
-    /// <summary>The widest body line of the help (Consolas is monospaced, so the longest one); the bold title is shorter.</summary>
-    static readonly string LongestHelpLine = HelpLines.Skip(1).MaxBy(s => s.Length)!;
+    /// <summary>The help lines last drawn and their widest body line (Consolas is monospaced, so the longest one; the bold title is not counted).</summary>
+    static (IReadOnlyList<string>? Lines, string Longest) _longestHelpLine;
 
     /// <summary>Draws exactly what <see cref="Warnings.Collect"/> says (the rules live in Core, where tests prove each one): words, and an edge arrow where it has one.</summary>
-    public static void DrawWarnings(DrawingContext dc, HudLayout l, World w, bool bossBar)
+    public static void DrawWarnings(IDrawingContext dc, HudLayout l, World w, bool bossBar)
     {
         bool bright = (w.Time * 3) % 1 < 0.5;
         double y = WarningsTop(l, bossBar);
@@ -86,7 +63,7 @@ internal static class Overlays
     /// The big banner for a boss, a boss phase or a strike, on a dark backing box: a title (34) and a line of detail (18), fading in over 0.2 s
     /// and out over the last 0.4 s. It sits at half the height (decision D22): below the messages and the aim mark, which are both above it.
     /// </summary>
-    public static void DrawAnnouncement(DrawingContext dc, HudLayout l, World w, bool bossBar)
+    public static void DrawAnnouncement(IDrawingContext dc, HudLayout l, World w, bool bossBar)
     {
         if (w.Announcement is not { } a) return;
         double k = l.K, kt = l.T(1);
@@ -113,7 +90,7 @@ internal static class Overlays
     /// The busted countdown, on a dark backing box at 0.70 of the height: between the off-road banner (0.62) and the hood (0.86), so it
     /// covers neither. The whole seconds left are written out; the amber line says how to cancel it.
     /// </summary>
-    public static void DrawBusted(DrawingContext dc, HudLayout l, World w)
+    public static void DrawBusted(IDrawingContext dc, HudLayout l, World w)
     {
         if (!w.Busted.Counting) return;
         double k = l.K, kt = l.T(1), boxWidth = Math.Max(0, Math.Min(l.Width - 20, 470 * k + l.Grow(60))), boxHeight = 88 * kt;   // wider at large text, but not so wide it covers the weapon panel
@@ -130,7 +107,7 @@ internal static class Overlays
     /// The boss getting away: the busted countdown's box (busted wins when both are on), its title flashing amber and
     /// red twice a second (it never disappears), with how far ahead the boss is and the seconds left before it escapes.
     /// </summary>
-    public static void DrawEscape(DrawingContext dc, HudLayout l, MissionRun run)
+    public static void DrawEscape(IDrawingContext dc, HudLayout l, MissionRun run)
     {
         var w = run.World;
         if (!run.Escape.Warning || w.Busted.Counting || run.State != RunState.Playing) return;
@@ -158,7 +135,7 @@ internal static class Overlays
         LeftChevronY(l) + ChevronHalfHeight * l.K <= textTop - 2 * l.K;
 
     /// <summary>A chevron on the screen edge pointing out toward the side a warning comes from (both sides when it is dead behind): pursuers, missiles, blockers, the boss and hostiles.</summary>
-    static void DrawEdgeArrow(DrawingContext dc, HudLayout l, int side)
+    static void DrawEdgeArrow(IDrawingContext dc, HudLayout l, int side)
     {
         double k = l.K, rightY = RightChevronY(l), leftY = LeftChevronY(l);
         foreach (int dir in side == 0 ? Projector.Sides : side < 0 ? LeftOnly : RightOnly)
@@ -171,7 +148,7 @@ internal static class Overlays
         }
     }
 
-    public static void DrawMessages(DrawingContext dc, HudLayout l, World w, bool bossBar)
+    public static void DrawMessages(IDrawingContext dc, HudLayout l, World w, bool bossBar)
     {
         double y = MessagesTop(l, bossBar);
         int rows = MessageRows(l, bossBar);
@@ -189,7 +166,7 @@ internal static class Overlays
     }
 
     /// <summary>The red damage edge and the off-road banner (the rumble shake must have a visible cause).</summary>
-    public static void DrawDamageAndOffRoad(DrawingContext dc, HudLayout l, MissionRun run)
+    public static void DrawDamageAndOffRoad(IDrawingContext dc, HudLayout l, MissionRun run)
     {
         var p = run.World.Player;
         if (p.HitFlash > 0)
@@ -206,24 +183,22 @@ internal static class Overlays
         }
     }
 
-    /// <summary>The line shown while the beaten boss's crash plays.</summary>
-    public const string FinaleSkipHint = "ENTER OR PAD Y: SKIP";
-
     /// <summary>
     /// The respawn countdown, on a dark backing box so it stays readable over the help panel or bright scenery. Paused, mission
     /// complete and game over are screens now (ScreenHost), so nothing is drawn for them here.
-    /// During the boss finale, the skip hint once skipping works (after its first second).
+    /// During the boss finale, the skip hint (<see cref="ControlLabels.FinaleSkipHint"/>) once skipping works (after its first second).
     /// </summary>
-    public static void DrawState(DrawingContext dc, HudLayout l, MissionRun run)
+    public static void DrawState(IDrawingContext dc, HudLayout l, MissionRun run, ControlLabels labels)
     {
         if (run.State == RunState.Finale)
         {
             if (run.World.Finale is not { Elapsed: >= BossFinale.SkipAfterSeconds }) return;
+            string hint = labels.FinaleSkipHint;
             // Small, low and centred, clear of the crash ahead and of the notice line just above the hood.
             double k = l.T(1), size = 16, y = l.HoodTop - l.T(64);
-            double hintWidth = Math.Min(l.Width - 20, l.TextWidth(FinaleSkipHint, size, bold: true) + 30 * k);
+            double hintWidth = Math.Min(l.Width - 20, l.TextWidth(hint, size, bold: true) + 30 * k);
             dc.DrawRectangle(Neon.PanelFill, null, new Rect(l.HalfWidth - hintWidth / 2, y - 4 * k, Math.Max(0, hintWidth), 28 * k));
-            l.Centered(dc, FinaleSkipHint, y, size, Neon.TextWhite);
+            l.Centered(dc, hint, y, size, Neon.TextWhite);
             return;
         }
         if (run.State != RunState.Respawning) return;
@@ -239,7 +214,7 @@ internal static class Overlays
     /// The screen flow's notice in play (a failed save, for example), in amber on a dark box just above the hood: below the busted
     /// countdown's box, so the two do not overlap (in any window 288 px tall or more, where K is not clamped). A notice too wide for the window is drawn smaller rather than cut off.
     /// </summary>
-    public static void DrawNotice(DrawingContext dc, HudLayout l, string notice)
+    public static void DrawNotice(IDrawingContext dc, HudLayout l, string notice)
     {
         double k = l.T(1), size = 18, room = Math.Max(1, l.Width - 40);
         double width = l.TextWidth(notice, size, bold: true);
@@ -254,16 +229,17 @@ internal static class Overlays
     /// as near the centre as it can, and up to 800 px wide. When that gap is too narrow for the longest line plus its
     /// padding (tiny windows), it is centred over everything instead, so no line is ever cut off.
     /// </summary>
-    public static void DrawHelp(DrawingContext dc, HudLayout l)
+    public static void DrawHelp(IDrawingContext dc, HudLayout l, ControlLabels labels)
     {
+        var helpLines = labels.HelpLines;
         double k = l.K, kt = l.T(1), lineH = 22 * k * (1 + 0.6 * (l.TextScale - 1)), pad = 22 * kt, margin = 10 * k;   // lines grow less than the text, so the taller box still fits
         // 0.28 of the height; at a large text size the taller box moves up so its bottom stays on screen.
-        double height = HelpLines.Count * lineH + 30 * kt;
+        double height = helpLines.Count * lineH + 30 * kt;
         double top = Math.Max(Math.Min(l.Height * 0.28, l.Height - height - margin), Mirror.Bounds(l).Bottom + 4 * k);
         double left = WeaponPanel.Bounds(l).Right + margin, right = l.Width - margin;
         var radar = Radar.Bounds(l);
         if (top + height > radar.Top) right = Math.Min(right, radar.Left - margin);
-        double needed = l.TextWidth(LongestHelpLine, 14.5) + 2 * pad;
+        double needed = l.TextWidth(LongestHelpLine(helpLines), 14.5) + 2 * pad;
         Rect r;
         if (right - left >= needed)
         {
@@ -278,10 +254,16 @@ internal static class Overlays
         dc.DrawRectangle(Neon.PanelFill, null, r);
         LineArt.Brackets(dc, r, 14 * k, LineArt.Gauge);
         double y = r.Y + 16 * kt;
-        for (int i = 0; i < HelpLines.Count; i++)
+        for (int i = 0; i < helpLines.Count; i++)
         {
-            l.Text(dc, HelpLines[i], r.X + pad, y, i == 0 ? 17 : 14.5, i == 0 ? Neon.TextAmber : Neon.TextWhite, bold: i == 0);
+            l.Text(dc, helpLines[i], r.X + pad, y, i == 0 ? 17 : 14.5, i == 0 ? Neon.TextAmber : Neon.TextWhite, bold: i == 0);
             y += lineH;
         }
+    }
+
+    static string LongestHelpLine(IReadOnlyList<string> lines)
+    {
+        if (!ReferenceEquals(lines, _longestHelpLine.Lines)) _longestHelpLine = (lines, lines.Skip(1).MaxBy(s => s.Length) ?? "");
+        return _longestHelpLine.Longest;
     }
 }

@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using NightPursuit.App.Rendering;
+using NightPursuit.Render;
 using NightPursuit.App.Screens;
 using NightPursuit.Core.Control;
 using NightPursuit.Core.Missions;
@@ -67,7 +68,7 @@ public static class ScreenSnapshots
             foreach (var textSize in textSizes)
             {
                 // Each text size is its own fresh drive (the flow's settings are the text size); the window sizes then reuse it.
-                var view = new GameView { ShowHelp = false };
+                var view = new GameView { State = { ShowHelp = false } };
                 var flow = NewFlow(campaign, practice, textSize);
                 DriveTo(flow, screen, view, practice is not null, screen.StartsWith("briefing-", StringComparison.Ordinal) ? int.Parse(screen[9..], CultureInfo.InvariantCulture) - 1 : -1);
                 foreach (var (width, height) in sizes)
@@ -100,7 +101,7 @@ public static class ScreenSnapshots
             {
                 try
                 {
-                    var view = new GameView { ShowHelp = false };
+                    var view = new GameView { State = { ShowHelp = false } };
                     var flow = NewFlow(campaign, null, textSize);
                     DriveTo(flow, screen, view, false, screen.StartsWith("briefing-", StringComparison.Ordinal) ? int.Parse(screen[9..], CultureInfo.InvariantCulture) - 1 : -1);
                     foreach (var (width, height) in sizes)
@@ -262,8 +263,8 @@ public static class ScreenSnapshots
             var world = flow.Game!.Run!.World;
             flow.Update(Autopilot.Next(world), Dt);
             if (flow.ShowIntroHelp) flow.IntroHelpSeen();   // the autopilot presses gas
-            view.Effects.Absorb(flow.Game.Run.World);
-            view.Effects.Update(Dt);
+            view.State.Effects.Absorb(flow.Game.Run.World);
+            view.State.Effects.Update(Dt);
         }
         Expect(flow, Screen.Play, "play");
     }
@@ -306,12 +307,12 @@ public static class ScreenSnapshots
     /// <summary>Renders the game view and the screen host in one grid, as the window stacks them.</summary>
     static void Render(ScreenFlow flow, GameView view, int width, int height, string? path)
     {
-        view.Run = flow.Game?.Run;
-        view.ShowHelp = flow.ShowIntroHelp && flow.Current == Screen.Play;
-        view.ShakeEnabled = flow.Settings.ScreenShake;
-        view.Notice = flow.Current == Screen.Play ? flow.Notice : null;
-        view.Covered = flow.Current != Screen.Play;
-        view.TextScale = flow.Settings.TextScale;
+        view.State.Run = flow.Game?.Run;
+        view.State.ShowHelp = flow.ShowIntroHelp && flow.Current == Screen.Play;
+        view.State.ShakeEnabled = flow.Settings.ScreenShake;
+        view.State.Notice = flow.Current == Screen.Play ? flow.Notice : null;
+        view.State.Covered = flow.Current != Screen.Play;
+        view.State.TextScale = flow.Settings.TextScale;
         var host = new ScreenHost();
         host.Show(flow);
         var grid = new Grid { Width = width, Height = height, Background = Brushes.Black };

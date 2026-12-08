@@ -1,6 +1,7 @@
 namespace NightPursuit.Render.Drawing;
 
-public enum PenLineCap { Flat, Round }
+/// <summary>How a line or dash ends. <see cref="Square"/> runs on half the pen's thickness past the end (WPF's dash-cap default).</summary>
+public enum PenLineCap { Flat, Round, Square }
 
 public enum PenLineJoin { Miter, Round }
 
@@ -16,19 +17,21 @@ public sealed class DashStyle(double[] dashes, double offset)
 
 public static class DashStyles
 {
-    /// <summary>2 thicknesses on, 2 off, as in WPF.</summary>
-    public static DashStyle Dash { get; } = new([2, 2], 0);
+    /// <summary>2 thicknesses on, 2 off, starting 1 thickness into the pattern: WPF's own values (offset 1, checked against WPF).</summary>
+    public static DashStyle Dash { get; } = new([2, 2], 1);
 }
 
 /// <summary>
-/// A stroke. Defaults match WPF: flat caps, mitre joins, no dashes (<see cref="DashStyle"/> null means solid). A clone of a
-/// frozen pen is not frozen, and does not share the original's <see cref="Freezable.Native"/> cache.
+/// A stroke. Defaults match WPF: flat start and end caps, square dash caps, mitre joins, no dashes (<see cref="DashStyle"/>
+/// null means solid). A clone of a frozen pen is not frozen, and does not share the original's <see cref="Freezable.Native"/>
+/// cache. Unlike WPF, a clone shares the original's <see cref="Brush"/> object (WPF copies it): the same as a copy while the
+/// brush is frozen, which every renderer brush is (they come from <c>Neon.Solid</c>).
 /// </summary>
 public sealed class Pen : Freezable
 {
     Brush _brush;
     double _thickness;
-    PenLineCap _startLineCap, _endLineCap, _dashCap;
+    PenLineCap _startLineCap, _endLineCap, _dashCap = PenLineCap.Square;
     PenLineJoin _lineJoin;
     DashStyle? _dashStyle;
 

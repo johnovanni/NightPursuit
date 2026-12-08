@@ -1,18 +1,16 @@
-using System.Globalization;
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Road;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Core.Weapons;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The arsenal on the road: smoke clouds, caltrops, supply crates, both kinds of missile, the satellite strike's scan
 /// line and target brackets, and the missile lock. Everything that moves is placed through the <see cref="Projector"/>.
-/// (Internal because <see cref="DrawCrates"/> takes the internal <see cref="HudLayout"/>.)
+/// (Internal, like the other renderers: hosts draw through <see cref="FrameRenderer"/>.)
 /// </summary>
 internal static class ArsenalRenderer
 {
@@ -41,7 +39,7 @@ internal static class ArsenalRenderer
     static double Frac(double x) => x - Math.Floor(x);
 
     /// <summary>Each cloud is 10 soft grey ellipses, grown over its first 0.8 s and faded over its last 1 s. Call it after the cars, so a car inside fades behind it.</summary>
-    public static void DrawSmoke(DrawingContext dc, Projector p, World w)
+    public static void DrawSmoke(IDrawingContext dc, Projector p, World w)
     {
         foreach (var h in w.Hazards)
         {
@@ -74,7 +72,7 @@ internal static class ArsenalRenderer
     const int CaltropStars = 9;
 
     /// <summary>A row of small steel stars across the lane; a hostile set also gets a red dashed outline (shape as well as colour).</summary>
-    public static void DrawCaltrops(DrawingContext dc, Projector p, World w)
+    public static void DrawCaltrops(IDrawingContext dc, Projector p, World w)
     {
         foreach (var h in w.Hazards)
         {
@@ -114,7 +112,7 @@ internal static class ArsenalRenderer
     // ---- crates ---------------------------------------------------------------------------------------------
 
     /// <summary>A 1.6 m glowing box drawn as its near face without the base plus the top's far edge, with its label ("MISSILE +1") above it within 250 m.</summary>
-    public static void DrawCrates(DrawingContext dc, Projector p, World w, HudLayout l)
+    public static void DrawCrates(IDrawingContext dc, Projector p, World w, HudLayout l)
     {
         const double h = SupplyCrate.Size, half = SupplyCrate.Size / 2;
         foreach (var hz in w.Hazards)
@@ -159,7 +157,7 @@ internal static class ArsenalRenderer
     const double DartLength = 2;
 
     /// <summary>Player missiles: a 2 m white dart with a flickering flame tail. Enemy missiles: a red dart with a pulsing ring.</summary>
-    public static void DrawMissiles(DrawingContext dc, Projector p, World w)
+    public static void DrawMissiles(IDrawingContext dc, Projector p, World w)
     {
         foreach (var m in w.Missiles)
         {
@@ -220,7 +218,7 @@ internal static class ArsenalRenderer
     /// on every hostile car in strike range. The line is placed from the sweep time minus the interpolated step, so it
     /// moves evenly at any refresh rate.
     /// </summary>
-    public static void DrawStrike(DrawingContext dc, Projector p, World w)
+    public static void DrawStrike(IDrawingContext dc, Projector p, World w)
     {
         var strike = w.Loadout.Strike;
         if (!strike.Targeting) return;
@@ -248,23 +246,21 @@ internal static class ArsenalRenderer
             if (w.InStrikeRange(car)) CarBrackets(dc, p, car, LineArt.ColorOf(Neon.StrikeBeam), 0.35);
     }
 
-    static readonly Typeface LockFont = new(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-
     /// <summary>Corner brackets and "LOCK" on the car a missile would lock onto, while there is a missile to fire.</summary>
-    public static void DrawLock(DrawingContext dc, Projector p, World w)
+    public static void DrawLock(IDrawingContext dc, Projector p, World w)
     {
         if (w.Loadout.Missiles.Charges <= 0 || w.Player.State == VehicleState.Wrecked) return;
         var target = w.FindMissileTarget();
         if (target is null) return;
         if (CarBrackets(dc, p, target, Neon.Green, 0.45) is not Rect r) return;
         // Drawn in the shaken world layer, so it sizes itself from the box rather than through HudLayout.
-        var ft = new FormattedText("LOCK", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LockFont,
-                                   Math.Clamp(r.Width * 0.3, 12, 20), Neon.TextGreen, 1.0);
-        dc.DrawText(ft, new Point(r.X + r.Width / 2 - ft.Width / 2, r.Y - ft.Height - 2));
+        var style = new TextStyle(Math.Clamp(r.Width * 0.3, 12, 20), Bold: true, Neon.TextGreen, ScreenDpi: false);
+        var ft = dc.MeasureText("LOCK", style);
+        dc.DrawText("LOCK", new Point(r.X + r.Width / 2 - ft.Width / 2, r.Y - ft.Height - 2), style);
     }
 
     /// <summary>Four corner brackets around a car (arm length is <paramref name="arm"/> of the box's shorter side); returns the box, or null when hidden.</summary>
-    static Rect? CarBrackets(DrawingContext dc, Projector p, AgentCar car, Color colour, double arm)
+    static Rect? CarBrackets(IDrawingContext dc, Projector p, AgentCar car, Color colour, double arm)
     {
         if (car.State == VehicleState.Wrecked) return null;
         double dz = p.Ahead(car);

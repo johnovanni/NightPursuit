@@ -1,12 +1,11 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Road;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Core.Weapons;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Top-down radar, bottom right. Each kind has its own shape as well as its colour: runner diamond (magenta),
@@ -18,7 +17,7 @@ internal static class Radar
     /// <summary>The radar's box in the bottom-right corner.</summary>
     public static Rect Bounds(HudLayout l) => new(l.Width - 214 * l.K, l.Height - 300 * l.K, 198 * l.K, 284 * l.K);
 
-    public static void Draw(DrawingContext dc, HudLayout l, World w, Projector cam)
+    public static void Draw(IDrawingContext dc, HudLayout l, World w, Projector cam)
     {
         var view = cam.View;
         double k = l.K;
@@ -182,7 +181,7 @@ internal static class Radar
     /// A police car: a square filled blue or red on the shared light-bar clock, with a white outline and a dark bar across it.
     /// The Blocker is a plain amber square, so the outline and bar (not the colour) tell the two apart.
     /// </summary>
-    static void PoliceMark(DrawingContext dc, double time, Point at, double half)
+    static void PoliceMark(IDrawingContext dc, double time, Point at, double half)
     {
         var fill = Neon.LightPhase(time) == 0 ? Neon.LightBlueFill : Neon.LightRedFill;
         dc.DrawRectangle(fill, Neon.RadarPolice.Core, new Rect(at.X - half, at.Y - half, half * 2, half * 2));
@@ -193,7 +192,7 @@ internal static class Radar
     /// A roadblock: a red bar across each lane it holds and a green tick in the open lane. Parked and rolling roadblocks look the same.
     /// <paramref name="ahead"/> is its distance in front of you and <paramref name="gapLane"/> the open lane (an index into <see cref="Track.LaneCentres"/>); <paramref name="lift"/> moves the mark up the screen by that many pixels.
     /// </summary>
-    static void RoadblockMark(DrawingContext dc, Func<double, double, Point> map, double k, double ahead, int gapLane, double lift)
+    static void RoadblockMark(IDrawingContext dc, Func<double, double, Point> map, double k, double ahead, int gapLane, double lift)
     {
         Point At(double lateral) { var q = map(ahead, lateral); return new Point(q.X, q.Y - lift); }
         var bars = new LineBatch();
@@ -211,7 +210,7 @@ internal static class Radar
         tick.Draw(dc, Neon.RadarGap);
     }
 
-    static void Cross(DrawingContext dc, Point at, double u)
+    static void Cross(IDrawingContext dc, Point at, double u)
     {
         var x = new LineBatch();
         x.Line(at + new Vector(-u, -u), at + new Vector(u, u));
@@ -219,7 +218,7 @@ internal static class Radar
         x.Draw(dc, Neon.RadarWreck);
     }
 
-    static void Poly(DrawingContext dc, Brush fill, NeonPen pen, params Point[] pts)
+    static void Poly(IDrawingContext dc, Brush fill, NeonPen pen, params Point[] pts)
     {
         var g = new StreamGeometry();
         using (var c = g.Open())

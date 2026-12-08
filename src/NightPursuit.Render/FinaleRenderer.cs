@@ -1,9 +1,8 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Missions;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The beaten boss's crash (the finale), in the same line art as every car: the spin-out with the usual spin lean, a
@@ -16,7 +15,7 @@ internal static class FinaleRenderer
 
     /// <param name="g">The ground point under the middle of the car's rear, on screen.</param>
     /// <param name="s">Pixels per metre at the car.</param>
-    public static void Draw(DrawingContext dc, Projector p, AgentCar car, BossFinale f, Point g, double s, double time, double fade)
+    public static void Draw(IDrawingContext dc, Projector p, AgentCar car, BossFinale f, Point g, double s, double time, double fade)
     {
         var lifted = new Point(g.X, g.Y - p.Lerp(f.PrevLift, f.Lift) * s);
         double spin = p.SpinOf(car);
@@ -44,7 +43,7 @@ internal static class FinaleRenderer
     /// about its centre, the tail rising over the nose. Each face is drawn only while it faces the camera, as tall as
     /// that edge's height on screen: rear (cos &gt; 0), underside (sin &gt; 0), front upside down (cos &lt; 0), roof (sin &lt; 0).
     /// </summary>
-    static void DrawFlip(DrawingContext dc, AgentCar car, double theta, Point ground, double s, double time, double fade, double spin)
+    static void DrawFlip(IDrawingContext dc, AgentCar car, double theta, Point ground, double s, double time, double fade, double spin)
     {
         double h = car.Stats.Height, len = car.Stats.Length, c = Math.Cos(theta), sn = Math.Sin(theta);
         double centre = h / 2;
@@ -73,7 +72,7 @@ internal static class FinaleRenderer
         }
     }
 
-    static void Panel(DrawingContext dc, Func<double, double, Point> q,
+    static void Panel(IDrawingContext dc, Func<double, double, Point> q,
         IReadOnlyList<(double X1, double Z1, double X2, double Z2)> lines, Color colour, double fade)
     {
         var corners = new[] { q(-1, -1), q(1, -1), q(1, 1), q(-1, 1) };

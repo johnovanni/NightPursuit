@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using NightPursuit.App.Rendering;
+using NightPursuit.Render;
 using NightPursuit.Core.Control;
 using NightPursuit.Core.Drivers;
 using NightPursuit.Core.Hazards;
@@ -219,41 +220,41 @@ public static class DiagnosticsRunner
     static void RenderScene(string scene, string mission, double seconds, int width, int height, string path, double textScale = 1)
     {
         var run = NewRun(mission);
-        var view = new GameView { Run = run, Width = width, Height = height, ShowHelp = false, TextScale = textScale };
+        var view = new GameView { Width = width, Height = height, State = { Run = run, ShowHelp = false, TextScale = textScale } };
         for (double t = 0; t < seconds; t += Dt)
         {
             run.Update(Autopilot.Next(run.World), Dt);
-            view.Effects.Absorb(run.World);
-            view.Effects.Update(Dt);
+            view.State.Effects.Absorb(run.World);
+            view.State.Effects.Update(Dt);
         }
         if (scene is "traffic" or "roadblock") AdvanceToLightPhase(run, view, 0);   // the traffic and police scenes show opposite light-bar phases
         else if (scene == "police") AdvanceToLightPhase(run, view, 1);
-        if (scene == "close-cars") PlaceCloseCars(run.World, view.Effects);
+        if (scene == "close-cars") PlaceCloseCars(run.World, view.State.Effects);
         else if (scene == "offroad") PlaceOffRoad(run);
         else if (scene == "uphill") PlaceUphill(run, width);
-        else if (scene == "wreck") PlaceWrecks(run.World, view.Effects);
-        else if (scene == "arsenal") { PlaceOnOpenRoad(run.World); PlaceArsenal(run.World, view.Effects); }
-        else if (scene == "strike") { PlaceOnOpenRoad(run.World); PlaceStrike(run.World, view.Effects); }
-        else if (scene == "enemies") { PlaceOnOpenRoad(run.World); PlaceEnemies(run.World, view.Effects); }
-        else if (scene == "weapons-hud") { PlaceOnOpenRoad(run.World); PlaceWeaponsHud(run.World, view.Effects); }
-        else if (scene == "boss") { PlaceOnOpenRoad(run.World); PlaceBoss(run, view.Effects, mission); }
-        else if (scene == "boss-mirror") { PlaceOnOpenRoad(run.World); PlaceBossMirror(run, view.Effects, mission); }
-        else if (scene == "missile-warning") { PlaceOnOpenRoad(run.World); PlaceMissileWarning(run, view.Effects, mission); }
-        else if (scene == "boss-lock") { PlaceOnOpenRoad(run.World); PlaceBossLock(run, view.Effects, mission); }
-        else if (scene == "traffic") { PlaceOnOpenRoad(run.World); PlaceTraffic(run.World, view.Effects); }
-        else if (scene == "police") { PlaceOnOpenRoad(run.World); PlacePolice(run.World, view.Effects); }
-        else if (scene == "roadblock") { PlaceOnOpenRoad(run.World); PlaceRoadblock(run.World, view.Effects); }
-        else if (scene == "busted") { PlaceOnOpenRoad(run.World); PlaceBusted(run.World, view.Effects); }
-        else if (scene == "escape") { PlaceOnOpenRoad(run.World); PlaceEscape(run, view.Effects, mission); }
-        else if (scene == "reversing") { PlaceOnOpenRoad(run.World); PlaceReversing(run, view.Effects, mission); }
-        else if (scene == "sound-off") view.SoundOff = true;   // the default scene with the SOUND OFF mark
-        else if (scene == "no-sound") view.NoSound = true;   // the default scene with the NO SOUND mark
-        else if (scene == "help") view.ShowHelp = true;   // the F1 help over the default scene
+        else if (scene == "wreck") PlaceWrecks(run.World, view.State.Effects);
+        else if (scene == "arsenal") { PlaceOnOpenRoad(run.World); PlaceArsenal(run.World, view.State.Effects); }
+        else if (scene == "strike") { PlaceOnOpenRoad(run.World); PlaceStrike(run.World, view.State.Effects); }
+        else if (scene == "enemies") { PlaceOnOpenRoad(run.World); PlaceEnemies(run.World, view.State.Effects); }
+        else if (scene == "weapons-hud") { PlaceOnOpenRoad(run.World); PlaceWeaponsHud(run.World, view.State.Effects); }
+        else if (scene == "boss") { PlaceOnOpenRoad(run.World); PlaceBoss(run, view.State.Effects, mission); }
+        else if (scene == "boss-mirror") { PlaceOnOpenRoad(run.World); PlaceBossMirror(run, view.State.Effects, mission); }
+        else if (scene == "missile-warning") { PlaceOnOpenRoad(run.World); PlaceMissileWarning(run, view.State.Effects, mission); }
+        else if (scene == "boss-lock") { PlaceOnOpenRoad(run.World); PlaceBossLock(run, view.State.Effects, mission); }
+        else if (scene == "traffic") { PlaceOnOpenRoad(run.World); PlaceTraffic(run.World, view.State.Effects); }
+        else if (scene == "police") { PlaceOnOpenRoad(run.World); PlacePolice(run.World, view.State.Effects); }
+        else if (scene == "roadblock") { PlaceOnOpenRoad(run.World); PlaceRoadblock(run.World, view.State.Effects); }
+        else if (scene == "busted") { PlaceOnOpenRoad(run.World); PlaceBusted(run.World, view.State.Effects); }
+        else if (scene == "escape") { PlaceOnOpenRoad(run.World); PlaceEscape(run, view.State.Effects, mission); }
+        else if (scene == "reversing") { PlaceOnOpenRoad(run.World); PlaceReversing(run, view.State.Effects, mission); }
+        else if (scene == "sound-off") view.State.SoundOff = true;   // the default scene with the SOUND OFF mark
+        else if (scene == "no-sound") view.State.NoSound = true;   // the default scene with the NO SOUND mark
+        else if (scene == "help") view.State.ShowHelp = true;   // the F1 help over the default scene
         else if (scene.StartsWith("finale-", StringComparison.Ordinal))
         {
             PlaceOnOpenRoad(run.World);
             var kind = scene switch { "finale-spinoff" => FinaleKind.SpinOff, "finale-roll" => FinaleKind.Roll, _ => FinaleKind.Flip };
-            PlaceFinale(run, view.Effects, mission, new FinaleChoice(kind, SnapshotFinale.Side, SnapshotFinale.Turns), SnapshotFinale.At);
+            PlaceFinale(run, view.State.Effects, mission, new FinaleChoice(kind, SnapshotFinale.Side, SnapshotFinale.Turns), SnapshotFinale.At);
         }
         if (SnapshotDamage >= 0)
         {
@@ -313,7 +314,7 @@ public static class DiagnosticsRunner
             foreach (var (width, height) in StressSizes)
             {
                 var run = NewRun(mission);
-                var view = new GameView { Run = run, Width = width, Height = height };
+                var view = new GameView { Width = width, Height = height, State = { Run = run } };
                 view.Measure(new Size(width, height));
                 view.Arrange(new Rect(0, 0, width, height));
                 var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
@@ -328,7 +329,7 @@ public static class DiagnosticsRunner
                     try
                     {
                         PlaceStressFrame(run, view, boss, z, frames);
-                        view.TextScale = StressTextScales[frames % StressTextScales.Length];
+                        view.State.TextScale = StressTextScales[frames % StressTextScales.Length];
                         int before = view.RenderCount;
                         view.InvalidateVisual();
                         view.UpdateLayout();
@@ -355,7 +356,7 @@ public static class DiagnosticsRunner
                 int failures = 0;
                 try
                 {
-                    var view = new GameView { Run = NewRun(mission), Width = 0, Height = 0 };
+                    var view = new GameView { Width = 0, Height = 0, State = { Run = NewRun(mission) } };
                     view.Measure(new Size(0, 0));
                     view.Arrange(new Rect(0, 0, 0, 0));
                     view.InvalidateVisual();
@@ -417,7 +418,7 @@ public static class DiagnosticsRunner
         w.Missiles.Clear();
         w.EnemyMissiles.Clear();
         w.RecentMessages.Clear();
-        view.Effects.Clear();
+        view.State.Effects.Clear();
         // A fresh loadout each frame: 0, 1 or 2 missiles (the lock and "NO MISSILES"), a strike ready, a rear weapon picked.
         w.Loadout = new Loadout(new LoadoutDefinition(Missiles: frame % 3, Strikes: 1));
         for (int i = 0; i < frame % 3; i++) w.Loadout.CycleRear();
@@ -436,7 +437,7 @@ public static class DiagnosticsRunner
             w.Hazards.Add(new Wreck { Distance = d + 7, PrevDistance = d + 7, Lateral = x / 2, Width = 1.9, Length = 4.4, Burn = k * 0.7, Seed = 100 + k });
             var pose = new RoadPose(d, x / 2, (k % 3 - 1) * 0.2);
             w.Tracers.Add(new Tracer { Pose = pose, PrevDistance = d - 2.5, PrevLateral = pose.Lateral, PrevHeading = pose.Heading, Travel = k * 25, OwnerId = k % 2 == 0 ? p.Id : car.Id, Hostile = k % 2 == 1 });
-            view.Effects.Spawn(d, x);
+            view.State.Effects.Spawn(d, x);
         }
 
         // A punctured car and a Gunner aiming at you.
@@ -510,9 +511,9 @@ public static class DiagnosticsRunner
         {
             w.Loadout.Strike.TryBegin();
             w.Loadout.Strike.AdvanceSweep(SatelliteStrike.SweepSeconds * (frame % 9) / 10);
-            view.Effects.SpawnBeam(z + 110, p.Lateral + 6);
+            view.State.Effects.SpawnBeam(z + 110, p.Lateral + 6);
         }
-        view.Effects.Update(0.4);
+        view.State.Effects.Update(0.4);
 
         // Screen-fixed variants, cycling with the frame number.
         var state = StressStates[frame % StressStates.Length];
@@ -529,13 +530,13 @@ public static class DiagnosticsRunner
             double until = frame * 0.37 % BossFinale.ExplodeAt;
             while (crash.Elapsed < until) crash.Step(World.Step);
             w.SetFinaleForDiagnostics(crash);
-            if (frame % 2 == 0) view.Effects.FlashAge = 0.05;
+            if (frame % 2 == 0) view.State.Effects.FlashAge = 0.05;
         }
         // The escape box on every fourth frame (any gap and seconds left), and the boss's reversing lights on even frames.
         run.Escape.SetForDiagnostics(600 + frame * 37 % 600, frame % 21, warning: frame % 4 == 1);
         if (frame % 2 == 0 && w.Agents.OfType<BossCar>().FirstOrDefault(b => b.State != VehicleState.Wrecked) is { } reversing)
             reversing.Mind.SetRamForDiagnostics(frame % 4 == 0 ? RamStage.Lights : RamStage.Reverse);
-        view.ShowHelp = (frame / StressStates.Length) % 2 == 0;
+        view.State.ShowHelp = (frame / StressStates.Length) % 2 == 0;
         for (int i = 0; i < frame % 5; i++)   // 0 to 4 messages, every tone
             w.Publish(new Message(w.Time - i * 0.5, $"STRESS MESSAGE {i}  +{100 * i}", (Tone)((frame + i) % 3)));
         // A banner on frames divisible by 5 (urgent with a detail line, or plain); otherwise none. Time stands still in
@@ -571,12 +572,12 @@ public static class DiagnosticsRunner
     {
         string path = Arg(args, "--perf") ?? "perf.txt";
         var run = NewRun();
-        var view = new GameView { Run = run, Width = Width, Height = Height, ShowHelp = false };
+        var view = new GameView { Width = Width, Height = Height, State = { Run = run, ShowHelp = false } };
         for (double t = 0; t < 12; t += Dt)
         {
             run.Update(Autopilot.Next(run.World), Dt);
-            view.Effects.Absorb(run.World);
-            view.Effects.Update(Dt);
+            view.State.Effects.Absorb(run.World);
+            view.State.Effects.Update(Dt);
         }
         view.Measure(new Size(Width, Height));
         view.Arrange(new Rect(0, 0, Width, Height));
@@ -595,8 +596,8 @@ public static class DiagnosticsRunner
             if (frame == 0) startDistance = run.World.Player.Distance;
             // Advance a little (one 60 fps frame) so no two frames are identical.
             run.Update(Autopilot.Next(run.World), 1.0 / 60);
-            view.Effects.Absorb(run.World);
-            view.Effects.Update(1.0 / 60);
+            view.State.Effects.Absorb(run.World);
+            view.State.Effects.Update(1.0 / 60);
 
             int before = view.RenderCount;
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -638,7 +639,7 @@ public static class DiagnosticsRunner
     {
         var w = run.World;
         var p = w.Player;
-        PlaceCloseCars(w, view.Effects);
+        PlaceCloseCars(w, view.State.Effects);
         w.Missiles.Clear();
         w.EnemyMissiles.Clear();
         for (int i = 0; i < PerfCars; i++)
@@ -881,8 +882,8 @@ public static class DiagnosticsRunner
         for (int i = 0; i < 60 && Neon.LightPhase(run.World.Time) != phase; i++)
         {
             run.Update(Autopilot.Next(run.World), Dt);
-            view.Effects.Absorb(run.World);
-            view.Effects.Update(Dt);
+            view.State.Effects.Absorb(run.World);
+            view.State.Effects.Update(Dt);
         }
     }
 

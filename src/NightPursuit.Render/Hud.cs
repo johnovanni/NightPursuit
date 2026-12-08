@@ -1,11 +1,10 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Common;
 using NightPursuit.Core.Missions;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The always-visible readouts: driving (speed, pedals, steering) along the bottom, and car state
@@ -13,10 +12,10 @@ namespace NightPursuit.App.Rendering;
 /// </summary>
 internal static class Hud
 {
-    public static void Draw(DrawingContext dc, HudLayout l, MissionRun run)
+    public static void Draw(IDrawingContext dc, HudLayout l, MissionRun run, ControlLabels labels)
     {
         DrawDriving(dc, l, run.World);
-        DrawControls(dc, l, run);
+        DrawControls(dc, l, run, labels);
         DrawCarState(dc, l, run);
         HeatMeterView.Draw(dc, l, run.World);
     }
@@ -27,14 +26,14 @@ internal static class Hud
     /// tiny window or at the largest text, no corner is free, so the mark is left out rather than cover play information.
     /// Only drawn in play (the menus show the setting).
     /// </summary>
-    public static void DrawSoundMark(DrawingContext dc, HudLayout l, string text)
+    public static void DrawSoundMark(IDrawingContext dc, HudLayout l, string text)
     {
         double x = 16 * l.K, y = l.Height - l.T(22);
         if (!Overlays.LeftChevronClear(l, y)) return;
         l.Text(dc, text, x, y, 13, Neon.TextAmber, bold: true);
     }
 
-    static void DrawDriving(DrawingContext dc, HudLayout l, World w)
+    static void DrawDriving(IDrawingContext dc, HudLayout l, World w)
     {
         var p = w.Player;
         double k = l.K, hw = l.HalfWidth, top = l.HoodTop;
@@ -85,7 +84,7 @@ internal static class Hud
         l.Text(dc, status.Trim(), hw + 150 * k + l.Grow(60), top + 12 * k, 15, Neon.TextCyan, bold: true);
     }
 
-    static void DrawVerticalBar(DrawingContext dc, HudLayout l, Rect r, double value, Brush fill, string label)
+    static void DrawVerticalBar(IDrawingContext dc, HudLayout l, Rect r, double value, Brush fill, string label)
     {
         dc.DrawRectangle(Neon.HudBack, null, r);
         LineArt.Box(dc, r, LineArt.Gauge);
@@ -94,8 +93,8 @@ internal static class Hud
         l.Text(dc, label, r.X + r.Width / 2, r.Bottom + 1 * l.K, 13, Neon.TextGray, TextAlignment.Center);
     }
 
-    /// <summary>Top left: which throttle control is active and its help lines.</summary>
-    static void DrawControls(DrawingContext dc, HudLayout l, MissionRun run)
+    /// <summary>Top left: which throttle control is active and its help lines, then the platform's hint (<see cref="ControlLabels.HudHint"/>), if it has one.</summary>
+    static void DrawControls(IDrawingContext dc, HudLayout l, MissionRun run, ControlLabels labels)
     {
         var w = run.World;
         // Lines are drawn smaller (never below the Normal size) rather than run into the mirror or the boss bar.
@@ -109,14 +108,14 @@ internal static class Hud
         double lineSize = 13.5;   // one size for all the lines, the largest at which the longest still fits
         foreach (var line in w.Scheme.HelpLines) lineSize = Math.Min(lineSize, l.FitSize(line, 13.5, room));
         foreach (var line in w.Scheme.HelpLines) { l.Text(dc, line, x, y, lineSize, Neon.TextGray); y += l.T(18); }
-        l.Text(dc, "F1 controls  P pause", x, y + l.T(4), 13, Neon.TextGray);
+        if (labels.HudHint is { } hint) l.Text(dc, hint, x, y + l.T(4), 13, Neon.TextGray);
     }
 
     /// <summary>Screen rectangle covered by the top-right readouts (score, armor, spare cars, boss or distance, no-grip and puncture timers, the heat meter), so scenery can keep clear of it.</summary>
     public static Rect ReadoutBounds(HudLayout l) =>
         new(l.Width - l.T(290), 0, l.T(290), l.T(200));
 
-    static void DrawCarState(DrawingContext dc, HudLayout l, MissionRun run)
+    static void DrawCarState(IDrawingContext dc, HudLayout l, MissionRun run)
     {
         var w = run.World;
         var p = w.Player;
@@ -163,7 +162,7 @@ internal static class Hud
     }
 
     /// <summary>A small car seen from behind: body, cabin line and two wheels.</summary>
-    static void DrawCarIcon(DrawingContext dc, HudLayout l, Point at)
+    static void DrawCarIcon(IDrawingContext dc, HudLayout l, Point at)
     {
         double k = l.K;
         var g = new StreamGeometry();

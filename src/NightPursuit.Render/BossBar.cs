@@ -1,10 +1,9 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Missions;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The boss's health bar under the mirror: name and phase above it, a tick at each phase threshold, the percentage as a number,
@@ -41,7 +40,7 @@ internal static class BossBar
     public static BossCar? Showing(MissionRun run) =>
         run.Director.Stage == MissionStage.Boss && run.Director.Boss is { State: not VehicleState.Wrecked } boss ? boss : null;
 
-    public static void Draw(DrawingContext dc, HudLayout l, MissionRun run)
+    public static void Draw(IDrawingContext dc, HudLayout l, MissionRun run)
     {
         if (Showing(run) is not { } boss) return;
         var w = run.World;

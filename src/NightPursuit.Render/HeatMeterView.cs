@@ -1,9 +1,8 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Police;
 using NightPursuit.Core.Simulation;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// The heat meter, under the car-state readouts at the top right: the word HEAT with its number, the level name written out
@@ -31,7 +30,7 @@ internal static class HeatMeterView
         _ => Neon.HeatCalm,
     };
 
-    public static void Draw(DrawingContext dc, HudLayout l, World w)
+    public static void Draw(IDrawingContext dc, HudLayout l, World w)
     {
         var heat = w.Heat;
         double k = l.T(1);

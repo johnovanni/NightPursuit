@@ -1,8 +1,7 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Missions;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// One standing piece behind a boss's body outline: a fin or the dome's cabin. A mirrored piece is given for the right

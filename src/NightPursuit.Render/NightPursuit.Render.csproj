@@ -7,6 +7,8 @@
     <ProjectReference Include="..\NightPursuit.Core\NightPursuit.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The Windows game's assembly (NightPursuit.App builds NightPursuit.exe/.dll): its screens use Neon, LineArt and BossShapes. -->
+    <InternalsVisibleTo Include="NightPursuit" />
     <InternalsVisibleTo Include="NightPursuit.Phone.Tests" />
   </ItemGroup>
 </Project>

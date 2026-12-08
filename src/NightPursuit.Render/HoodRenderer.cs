@@ -1,12 +1,11 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>The bonnet outline, the two gun barrels and the aim mark at the screen centre.</summary>
 internal static class HoodRenderer
 {
-    public static void Draw(DrawingContext dc, HudLayout l, Projector p)
+    public static void Draw(IDrawingContext dc, HudLayout l, Projector p)
     {
         double top = l.HoodTop, hw = l.HalfWidth, k = l.K;
         var hood = new StreamGeometry();

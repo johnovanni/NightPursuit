@@ -1,7 +1,6 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>A stroke: a wide soft halo, a glow, and the core line.</summary>
 internal sealed record ArtPen(Pen Halo, Pen Glow, Pen Core);
@@ -28,6 +27,13 @@ internal static class LineArt
 
     static readonly Dictionary<(Color, int, int), ArtPen> Cache = new();
     static readonly Dictionary<ArtPen, ArtPen> DashedCache = new();
+    static readonly Dictionary<Pen, Pen> HalfGlowCache = new();
+
+    /// <summary>
+    /// How many layers <see cref="Draw"/> strokes: the whole bloom on Windows (<see cref="GlowQuality.Full"/>), fewer on a slow
+    /// phone. <see cref="FrameRenderer.Draw"/> sets it at the start of every frame from <see cref="FrameState.Glow"/>.
+    /// </summary>
+    public static GlowQuality Quality { get; set; } = GlowQuality.Full;
 
     /// <summary>The silhouette: the heaviest line of a thing.</summary>
     public static ArtPen Outline(Color c, double fade) => Get(c, fade, 0);
@@ -81,8 +87,8 @@ internal static class LineArt
     /// <summary>
     /// The same pen dashed. Hostile outlines use it: their dashes are part of their shape. WPF measures dashes in multiples of
     /// each pen's own thickness, so the halo and glow get the core's pixel pattern (<see cref="DashStyles.Dash"/> at the core's
-    /// thickness) divided by their own thickness; the three layers then dash and gap together. Dash caps are flat (the pen's
-    /// default), so a wider layer's dashes do not grow longer and the gaps stay open in all three.
+    /// thickness) divided by their own thickness; the three layers then dash and gap together. Dash caps are set flat (WPF's
+    /// default is square), so a wider layer's dashes do not grow longer and the gaps stay open in all three.
     /// </summary>
     public static ArtPen Dashed(ArtPen pen)
     {
@@ -107,7 +113,7 @@ internal static class LineArt
     public static ArtPen Gauge => Detail(Neon.Cyan, 1);
 
     /// <summary>Two lines at each corner of <paramref name="r"/>, each <paramref name="arm"/> long, along its edges: a panel's frame.</summary>
-    public static void Brackets(DrawingContext dc, Rect r, double arm, ArtPen pen)
+    public static void Brackets(IDrawingContext dc, Rect r, double arm, ArtPen pen)
     {
         arm = Math.Min(arm, Math.Min(r.Width, r.Height) / 2);
         var geo = new StreamGeometry();
@@ -125,18 +131,44 @@ internal static class LineArt
     }
 
     /// <summary>A full box in a line-art pen: a gauge's outline.</summary>
-    public static void Box(DrawingContext dc, Rect r, ArtPen pen)
+    public static void Box(IDrawingContext dc, Rect r, ArtPen pen)
     {
         var geo = new RectangleGeometry(r);
         geo.Freeze();
         Draw(dc, geo, pen);
     }
 
-    public static void Draw(DrawingContext dc, Geometry g, ArtPen pen)
+    /// <summary>Strokes <paramref name="g"/> in the layers <see cref="Quality"/> allows: halo, glow and core at Full.</summary>
+    public static void Draw(IDrawingContext dc, Geometry g, ArtPen pen)
     {
-        dc.DrawGeometry(null, pen.Halo, g);
-        dc.DrawGeometry(null, pen.Glow, g);
-        dc.DrawGeometry(null, pen.Core, g);
+        switch (Quality)
+        {
+            case GlowQuality.Full:
+                dc.DrawGeometry(null, pen.Halo, g);
+                dc.DrawGeometry(null, pen.Glow, g);
+                dc.DrawGeometry(null, pen.Core, g);
+                break;
+            case GlowQuality.NoHalo:
+                dc.DrawGeometry(null, pen.Glow, g);
+                dc.DrawGeometry(null, pen.Core, g);
+                break;
+            default:
+                dc.DrawGeometry(null, HalfGlow(pen.Glow), g);
+                dc.DrawGeometry(null, pen.Core, g);
+                break;
+        }
+    }
+
+    /// <summary>The glow pen at half its alpha (for <see cref="GlowQuality.Light"/>), made once per pen.</summary>
+    static Pen HalfGlow(Pen glow)
+    {
+        if (HalfGlowCache.TryGetValue(glow, out var half)) return half;
+        var c = ((SolidColorBrush)glow.Brush).Color;
+        half = glow.Clone();
+        half.Brush = Neon.Solid(c, c.A / 255.0 / 2);
+        half.Freeze();
+        HalfGlowCache[glow] = half;
+        return half;
     }
 
     /// <summary>

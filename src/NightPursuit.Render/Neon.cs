@@ -1,6 +1,6 @@
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>A pen pair for the glowing vector look: a wide faint stroke under a thin bright one.</summary>
 internal sealed record NeonPen(Pen Glow, Pen Core);

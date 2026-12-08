@@ -1,12 +1,11 @@
 using System.Globalization;
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Road;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>
 /// Police roadblocks and speed traps. The flat road markings (the green GAP chevrons, parked and rolling) are painted before
@@ -21,7 +20,6 @@ internal static class RoadsideRenderer
     const double BarrierHeight = 1.1;
     const int StripePairs = 5;
     const double PostHeight = 2.5, SignSize = 1.2;
-    static readonly Typeface Font = new(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     /// <summary>Whether <paramref name="h"/> is a roadblock or speed trap in range, and where it sorts (its distance ahead).</summary>
     public static bool InRange(Projector p, Hazard h, out double ahead)
@@ -36,14 +34,14 @@ internal static class RoadsideRenderer
     }
 
     /// <summary>Draws one roadblock or speed trap picked by <see cref="InRange"/>.</summary>
-    public static void Draw(DrawingContext dc, Projector p, Hazard h, double time)
+    public static void Draw(IDrawingContext dc, Projector p, Hazard h, double time)
     {
         if (h is Roadblock rb) DrawBarriers(dc, p, rb, time);
         else if (h is SpeedTrap trap) DrawSpeedTrap(dc, p, trap);
     }
 
     /// <summary>The green GAP chevrons on the road, painted before any vehicle: three at each parked roadblock, one at each formed rolling pair.</summary>
-    public static void DrawMarkings(DrawingContext dc, Projector p, World w)
+    public static void DrawMarkings(IDrawingContext dc, Projector p, World w)
     {
         foreach (var h in w.Hazards)
         {
@@ -64,7 +62,7 @@ internal static class RoadsideRenderer
 
     // ---- roadblock ------------------------------------------------------------------------------------------
 
-    static void DrawBarriers(DrawingContext dc, Projector p, Roadblock rb, double time)
+    static void DrawBarriers(IDrawingContext dc, Projector p, Roadblock rb, double time)
     {
         double nearD = rb.Distance - p.CamDistance - Roadblock.Depth / 2, farD = nearD + Roadblock.Depth;
         double clip = p.ClipAt(nearD);
@@ -76,7 +74,7 @@ internal static class RoadsideRenderer
     }
 
     /// <summary>One barrier box: the face toward you striped red and white, the visible side, and a two-colour flashing light bar on top.</summary>
-    static void Barrier(DrawingContext dc, Projector p, double centre, double nearD, double farD, double time)
+    static void Barrier(IDrawingContext dc, Projector p, double centre, double nearD, double farD, double time)
     {
         double x0 = centre - Roadblock.BarrierHalfWidth, x1 = centre + Roadblock.BarrierHalfWidth;
         if (!p.ToScreen(nearD, x0, 0, out var bl, out double depth) || !p.ToScreen(nearD, x1, 0, out var br, out _)
@@ -131,7 +129,7 @@ internal static class RoadsideRenderer
     // ---- speed trap -----------------------------------------------------------------------------------------
 
     /// <summary>A post 2.5 m tall at the road's edge with a square limit sign (amber; red with the word CAUGHT once it caught you) and a small camera box.</summary>
-    static void DrawSpeedTrap(DrawingContext dc, Projector p, SpeedTrap trap)
+    static void DrawSpeedTrap(IDrawingContext dc, Projector p, SpeedTrap trap)
     {
         double dz = trap.Distance - p.CamDistance;
         double clip = p.ClipAt(dz);
@@ -154,17 +152,19 @@ internal static class RoadsideRenderer
         dc.DrawRectangle(trap.Caught ? Neon.SignCaughtFill : Neon.SignFill, null, sign);
         LineArt.Draw(dc, new RectangleGeometry(sign), pen);
         double size = Math.Max(6, 0.6 * s);
-        var text = new FormattedText(trap.LimitMph.ToString("0", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture,
-                                     FlowDirection.LeftToRight, Font, size, trap.Caught ? Neon.TextRed : Neon.TextAmber, 1.0);
+        string number = trap.LimitMph.ToString("0", CultureInfo.InvariantCulture);
+        var numberStyle = new TextStyle(size, Bold: true, trap.Caught ? Neon.TextRed : Neon.TextAmber, ScreenDpi: false);
+        var text = dc.MeasureText(number, numberStyle);
         double numberY = sign.Y + (sign.Height - text.Height) / 2;
         if (trap.Caught)
         {
             // Red against amber is not enough on its own: the word CAUGHT goes under the number.
             numberY = sign.Y + 0.02 * s;
-            var caught = new FormattedText("CAUGHT", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, Math.Max(5, 0.26 * s), Neon.TextRed, 1.0);
-            dc.DrawText(caught, new Point(sign.X + (sign.Width - caught.Width) / 2, sign.Bottom - caught.Height - 0.04 * s));
+            var caughtStyle = new TextStyle(Math.Max(5, 0.26 * s), Bold: true, Neon.TextRed, ScreenDpi: false);
+            var caught = dc.MeasureText("CAUGHT", caughtStyle);
+            dc.DrawText("CAUGHT", new Point(sign.X + (sign.Width - caught.Width) / 2, sign.Bottom - caught.Height - 0.04 * s), caughtStyle);
         }
-        dc.DrawText(text, new Point(sign.X + (sign.Width - text.Width) / 2, numberY));
+        dc.DrawText(number, new Point(sign.X + (sign.Width - text.Width) / 2, numberY), numberStyle);
 
         // The camera box: on the road side of the post, a lens facing you, joined to the sign by a short arm.
         double toward = lat > 0 ? -1 : 1, camLo = lat + toward * (half + 0.8), camHi = lat + toward * (half + 0.15);

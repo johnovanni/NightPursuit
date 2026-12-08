@@ -1,9 +1,8 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Simulation;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>Oil slicks (purple ellipses flat on the road), burning wrecks (a crumpled 3D body with flickering flames) and their smoke.</summary>
 public static class HazardRenderer
@@ -37,7 +36,7 @@ public static class HazardRenderer
         return fills;
     }
 
-    public static void DrawSlicks(DrawingContext dc, Projector p, World w)
+    public static void DrawSlicks(IDrawingContext dc, Projector p, World w)
     {
         foreach (var h in w.Hazards)
         {
@@ -80,7 +79,7 @@ public static class HazardRenderer
     }
 
     /// <summary>Draws one wreck; the caller orders wrecks with cars so a far car never paints over a nearer wreck.</summary>
-    public static void DrawWreck(DrawingContext dc, Projector p, Wreck h)
+    public static void DrawWreck(IDrawingContext dc, Projector p, Wreck h)
     {
         double dz = p.Ahead(h);
         if (dz < 2 || dz > MaxDistance) return;
@@ -167,7 +166,7 @@ public static class HazardRenderer
     }
 
     /// <summary>Flames: heights flicker from sines of the burn time; the lane offset is the per-wreck phase.</summary>
-    static void Flames(DrawingContext dc, Wreck wreck, double cx, double y0, double s, double hw, double fade)
+    static void Flames(IDrawingContext dc, Wreck wreck, double cx, double y0, double s, double hw, double fade)
     {
         double phase = wreck.Lateral * 7.3;
         var outer = new LineBatch();
@@ -197,7 +196,7 @@ public static class HazardRenderer
     /// wreck), grow and fade. A puff's age comes from the wreck's burn time and its slot, so nothing is random.
     /// Call this after the cars and wrecks, so the smoke rises in front of them.
     /// </summary>
-    public static void DrawSmoke(DrawingContext dc, Projector p, World w)
+    public static void DrawSmoke(IDrawingContext dc, Projector p, World w)
     {
         foreach (var h in w.Hazards)
         {

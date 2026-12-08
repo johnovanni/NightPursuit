@@ -1,8 +1,7 @@
-using System.Windows;
-using System.Windows.Media;
+using NightPursuit.Render.Drawing;
 using NightPursuit.Core.Simulation;
 
-namespace NightPursuit.App.Rendering;
+namespace NightPursuit.Render;
 
 /// <summary>Tracers, explosions and the muzzle flash.</summary>
 public static class EffectRenderer
@@ -10,7 +9,7 @@ public static class EffectRenderer
     public const double StreakLength = 7;
 
     /// <summary>7 m amber streaks along each tracer's own heading (a bullet flies straight, not along the road), hidden behind hill crests.</summary>
-    public static void DrawTracers(DrawingContext dc, Projector p, World w)
+    public static void DrawTracers(IDrawingContext dc, Projector p, World w)
     {
         foreach (var t in w.Tracers)
         {
@@ -33,7 +32,7 @@ public static class EffectRenderer
     static readonly Brush BeamFill = Neon.Solid(Color.FromRgb(0x9F, 0xF6, 0xFF), 0.22);
 
     /// <summary>A satellite strike's column of light: a glow from the spot on the road up to the top of the screen, fading over its life.</summary>
-    public static void DrawBeams(DrawingContext dc, Projector p, EffectList effects, Rect exclude = default)
+    public static void DrawBeams(IDrawingContext dc, Projector p, EffectList effects, Rect exclude = default)
     {
         if (effects.Beams.Count == 0) return;
         bool hasExclude = !exclude.IsEmpty && exclude.Width > 0;
@@ -56,7 +55,7 @@ public static class EffectRenderer
     }
 
     /// <summary>The one white flash of the boss explosion over the whole view (under the HUD, which is drawn after it).</summary>
-    public static void DrawFlash(DrawingContext dc, double width, double height, EffectList effects)
+    public static void DrawFlash(IDrawingContext dc, double width, double height, EffectList effects)
     {
         double a = effects.FlashAlpha;
         if (a <= 0) return;
@@ -65,7 +64,7 @@ public static class EffectRenderer
         dc.Pop();
     }
 
-    public static void DrawExplosions(DrawingContext dc, Projector p, World w, EffectList effects)
+    public static void DrawExplosions(IDrawingContext dc, Projector p, World w, EffectList effects)
     {
         foreach (var x in effects.Explosions)
         {
@@ -89,7 +88,7 @@ public static class EffectRenderer
     /// A star burst at the gun that fired last, in screen space (drawn with the hood). It stays for a minimum
     /// of world time after the shot so a slow frame rate cannot skip it.
     /// </summary>
-    internal static void DrawMuzzleFlash(DrawingContext dc, HudLayout l, World w, EffectList effects)
+    internal static void DrawMuzzleFlash(IDrawingContext dc, HudLayout l, World w, EffectList effects)
     {
         double age = w.Time - effects.LastShotTime;
         if (age < 0 || age > EffectList.MuzzleFlashSeconds) return;

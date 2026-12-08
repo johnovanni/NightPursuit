@@ -1,6 +1,6 @@
 namespace NightPursuit.Render.Drawing;
 
-/// <summary>A colour with alpha (like <c>System.Windows.Media.Color</c>, which also has A, R, G, B bytes).</summary>
+/// <summary>A colour with alpha (like WPF's <c>Color</c>, which also has A, R, G, B bytes).</summary>
 public readonly record struct Color(byte A, byte R, byte G, byte B)
 {
     /// <summary>An opaque colour.</summary>

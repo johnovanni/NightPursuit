@@ -1,10 +1,11 @@
-using System.Windows;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Core.Weapons;
 
-namespace NightPursuit.App.Rendering;
+using NightPursuit.Render.Drawing;
+
+namespace NightPursuit.Render;
 
 /// <summary>One explosion: where it happened on the road (absolute distance), how old it is, and its ray pattern.</summary>
 public sealed class Explosion(double distance, double lateral, int seed)
