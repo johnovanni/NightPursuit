@@ -1889,7 +1889,7 @@ in `snapshots/nondeterministic-files.txt`. *Cost to change:* none.
 
 **D211. Drawing is not slower.** The same performance scene (600 frames at 1280x720): `OnRender` mean 2.822 ms and 95th
 percentile 5.560 ms after, against 3.411 / 6.431 ms (run 1) and 3.476 / 5.920 ms (run 2) before. Faster, not slower, which
-fits the converted-once brushes, pens and shapes of D206 (I did not isolate the cause). The budget is a mean under 8 ms.
+fits the converted-once brushes, pens and shapes of D206 (the cause was not isolated). The budget is a mean under 8 ms.
 *Cost to change:* none.
 
 **D212. Two merges.** Merge 1 (the shared renderer, Part A, branch `phone-1-shared-renderer`) goes into main first, on its
@@ -1899,4 +1899,4 @@ a problem in the phone work cannot hold up or undo the renderer move. The releas
 
 **Checks only you can do (Task 4).** Play the Proving Ground once on Windows
 (`dotnet run -c Release --project src/NightPursuit.App -- --mission proving-ground`) and see that it looks and feels as
-before. I did not launch the game in this task; the proof above is from the rendered frames and the performance run only.
+before. The game was not launched in this task; the proof above is from the rendered frames and the performance run only.

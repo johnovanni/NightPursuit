@@ -54,10 +54,11 @@ jobs:
           if ('${{ github.ref_type }}' -eq 'tag') { $version = '${{ github.ref_name }}'.TrimStart('v') }
           "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Test
-        run: |
-          dotnet test tests/NightPursuit.Core.Tests/NightPursuit.Core.Tests.csproj -c Release
-          dotnet test tests/NightPursuit.Phone.Tests/NightPursuit.Phone.Tests.csproj -c Release
+      - name: Test (Core)
+        run: dotnet test tests/NightPursuit.Core.Tests/NightPursuit.Core.Tests.csproj -c Release
+
+      - name: Test (Phone)
+        run: dotnet test tests/NightPursuit.Phone.Tests/NightPursuit.Phone.Tests.csproj -c Release
 
       # The mission files under content/ are copied next to the exe, which is where the game reads them.
       - name: Publish
