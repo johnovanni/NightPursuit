@@ -12,6 +12,8 @@ $exe = Join-Path $root 'src\NightPursuit.App\bin\Release\net10.0-windows\NightPu
 if (-not (Test-Path $exe)) { throw "Build Release first: dotnet build NightPursuit.slnx -c Release ($exe is missing)" }
 if (-not [System.IO.Path]::IsPathRooted($Out)) { $Out = Join-Path (Get-Location).Path $Out }
 New-Item -ItemType Directory -Force $Out | Out-Null
+# Start clean, so pictures or logs left from an earlier run never get into hashes.txt.
+Get-ChildItem $Out -File | Where-Object { $_.Extension -in ".png", ".log", ".txt" } | Remove-Item
 
 $scenes = 'default,close-cars,offroad,uphill,wreck,arsenal,strike,enemies,boss,boss-mirror,missile-warning,weapons-hud,boss-lock,help,traffic,police,roadblock,busted,sound-off,no-sound,finale-spinoff,finale-roll,finale-flip,escape,reversing'
 $screens = 'title,settings,pause,quit,briefing,briefing-all,controls,complete,complete-extra,mission-failed,gameover,ended,finished,initials,highscores'
@@ -30,8 +32,8 @@ Invoke-Launch @('--snapshot', (Join-Path $Out 'screen.png'), '--screen', $screen
 # Launch 3: timings.
 Invoke-Launch @('--perf', (Join-Path $Out 'perf.txt'))
 
-$png = Get-ChildItem $Out -Filter *.png | Sort-Object { $_.Name } -CaseSensitive
-$lines = foreach ($f in ($png | Sort-Object Name)) { '{0}  {1}' -f (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $f.Name }
+$png = Get-ChildItem $Out -Filter *.png | Sort-Object { $_.Name } -CaseSensitive -Culture ''
+$lines = foreach ($f in $png) { '{0}  {1}' -f (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $f.Name }
 [System.IO.File]::WriteAllLines((Join-Path $Out 'hashes.txt'), [string[]]$lines)
 "$($png.Count) PNGs; hashes in $(Join-Path $Out 'hashes.txt')"
 $logs = Get-ChildItem $Out -Filter *.log -ErrorAction SilentlyContinue
