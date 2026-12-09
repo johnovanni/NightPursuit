@@ -56,6 +56,7 @@ const s = {
     tell: false,            // a failure waits for the next frame to be told
     quietSince: null,
     suspending: false, resumeAt: 0,
+    away: false,            // the page was hidden: silent until the held mission is left (D276)
 };
 
 /**
@@ -70,10 +71,13 @@ export function initSound({ R, cueFiles, onFailed, holdScreen }) {
     s.holdScreen = holdScreen ?? -1;
     setPlayback();
     // Hidden (another app, the phone locked): the browser may keep the audio running, and with no frames the engine and the
-    // music would go on. Everything stops; the next frame with sound on starts it again (and the return to play goes
-    // through the hold screen, whose tap unlocks again where the browser wants a tap).
+    // music would go on. Everything stops. Coming back to the paused mission stays silent (D276: the player may be
+    // somewhere quiet) until it is left: RESUME (or QUIT) brings the sound back. Coming back to a menu, sound is heard
+    // again at once.
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) quiet();
+        if (!document.hidden) return;
+        s.away = true;
+        quiet();
     });
 }
 
@@ -96,6 +100,7 @@ function setPlayback() {
  *   new try after a failure (D261). Otherwise (the hold screen's tap) only where sound is on.
  */
 export function unlock({ toggle = false } = {}) {
+    s.away = false;   // a tap that starts sound (the hold screen's, or SOUND turned on) also ends the silence after being away
     if (toggle ? s.reportOn : !s.reportOn) return;
     if (toggle) {
         s.broken = false;
@@ -384,6 +389,9 @@ export function frameSound(report, cues) {
     s.want = report[R.Music] | 0;
     s.generation = report[R.MusicGeneration];
     s.level = unit(report[R.MusicLevel]);
+    // Back from being away: the silence lasts while the mission is held (its music level is below 1 only then,
+    // PhoneSound.MusicLevel) or the hold screen waits for its tap; on any other screen it ends.
+    if (s.away && !document.hidden && s.level >= 1 && report[R.Screen] !== s.holdScreen) s.away = false;
     tellFailure(report[R.Screen]);
     if (!s.ctx) return;
     try {
@@ -395,7 +403,7 @@ export function frameSound(report, cues) {
 
 function update(report, cues) {
     const R = s.R, ctx = s.ctx, live = s.live;
-    const on = s.reportOn && !s.broken && !document.hidden;
+    const on = s.reportOn && !s.broken && !document.hidden && !s.away;
     const nowMs = performance.now();
     if (on) s.quietSince = null;
     else if (s.quietSince === null) s.quietSince = nowMs;
@@ -571,6 +579,7 @@ export function soundState() {
         on: s.reportOn,
         context: s.ctx ? s.ctx.state : 'none',
         failed: s.broken,
+        away: s.away,
         music: MUSIC_NAMES[s.want] ?? String(s.want),
         level: s.level,
         generation: s.generation,
@@ -591,7 +600,7 @@ export function soundState() {
 /** One line for ?stats. */
 export function soundStatsLine() {
     const st = soundState();
-    return `SOUND ${st.on ? 'ON' : 'OFF'}${st.failed ? ' (FAILED)' : ''}   AUDIO ${st.context.toUpperCase()}   ` +
+    return `SOUND ${st.on ? 'ON' : 'OFF'}${st.failed ? ' (FAILED)' : ''}${st.away ? ' (AWAY)' : ''}   AUDIO ${st.context.toUpperCase()}   ` +
         `MUSIC ${st.music} ×${st.level.toFixed(2)} #${st.generation ?? '-'} ${st.musicPlaying ? 'PLAYING' : 'STOPPED'}   ` +
         `EFFECTS ${st.effectsLoaded}/${st.effects}   CUES ${st.cuesPlayed}   VOICES ${st.voices}`;
 }

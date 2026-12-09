@@ -2515,3 +2515,21 @@ Silent Mode and heard nothing with SOUND ON. They chose "play through it". The p
 no longer mutes the game, and other apps' sound (a podcast, music) pauses while the game plays. Sound is still off until
 the player turns it on in SETTINGS, so a game started in a quiet room stays silent. The SOUND row's iPhone line says
 "PLAYS IN SILENT MODE" (it said "SILENT MODE MUTES IT"). *Cost to change:* one word in sound.js and that line.
+
+**D275. Owner's answers after playing on the iPhone (2026-12-09).** Check 5: with SOUND on (and Silent Mode on, D274)
+the music plays, and it changes to the boss track when the Black Heron appears. The three behaviors the final review
+left for the owner stay as they are, by the owner's choice: tapping QUIT on a briefing ends the saved game; the hold
+screen ("tap to start") has no BACK; Settings opened from the pause menu plays the music at the pause level (0.4).
+Also passed on the owner's iPhone: Safari's motion permission prompt (check 6), the screen staying on while racing
+(check 7), the effects playing, and sound going quiet when the phone is locked (check 5). Coming back, the music played at once behind the
+pause menu, which led to D276.
+
+**D276. Back from being away, the paused mission stays silent until RESUME (owner's choice, 2026-12-09).** After a lock
+or another app, the page showed the pause menu ("PAUSED WHILE YOU WERE AWAY FROM THE GAME.") and the music came back
+at once at the pause level, 0.4, before the player had touched anything; they may be somewhere quiet. The owner chose
+"silent until RESUME". sound.js now remembers that the page was hidden and keeps everything silent while the mission
+is held (the pause menu, and Settings or the quit check opened from it); leaving it (RESUME, QUIT) or turning SOUND on
+brings the sound back. A pause the player makes still plays the music at 0.4, as on Windows. Coming back to a menu,
+sound is heard at once. `?stats` shows "(AWAY)" after SOUND ON while it lasts. Checked in the built-in browser with the
+page's hidden state faked: silent and suspended on the pause menu after coming back, the theme playing again after
+RESUME, and a player's own pause still at 0.4. *Cost to change:* a few lines in sound.js.
