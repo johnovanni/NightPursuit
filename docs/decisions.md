@@ -2046,3 +2046,64 @@ the real thing. Space holds GUNS, S switches, F fires, P pauses. A small "SIM TI
 `ForceStateForDiagnostics` export (`nightForce('finale' | 'completed' | 'gameover' | 'escaped')` in the console; not in
 Release builds) jumps to the end states; for it the Phone project lets the Web project see its internals. *Cost to
 change:* none.
+
+**D231. How the web version's speed is measured.** A Release `dotnet publish` of the Web project (no AOT; the publish
+notes that the wasm-tools workload is not installed), served from 127.0.0.1 by Python's static server, in the desktop
+app's built-in browser (Chromium) at 956×440, device-pixel ratio 1 (what this browser reports), `?tilt=sim` with the
+pitch at +40° (full gas). The browser pane was hidden throughout, so the browser ran animation frames at about 11–13 a
+second: FPS here says nothing about the game, and the per-frame milliseconds are the measure. `?stats` now shows UPDATE
+(C# game), DRAW (C# recording the frame), REPLAY (JavaScript drawing it on the canvas), INTEROP (time in the calls between
+JavaScript and .NET less the C# work inside them) and FRAME (the frame's whole JavaScript time). With `?stats`,
+`nightBench(frames)` runs that many frames back to back at 1/60 s of game time each (1,800 = 30 s of driving) and returns
+the mean, median, 95th percentile and maximum of each; `nightBench(frames, true)` draws the same moment again and again,
+so builds and settings can be compared on the same picture (the start of the Proving Ground: 171 ops, 9,727 numbers).
+This laptop's speed drifted by up to 2× during the session (it warms up and slows down), so comparisons alternate builds
+or settings, and only the same-picture comparisons are read as before/after. Not measured: the GPU's rasterising of the
+canvas (Chromium does it after the JavaScript returns) and anything on the iPhone. *Cost to change:* none.
+
+**D232. Before Task 10.** 30 s of driving, four page loads (each from the start, a different seed): UPDATE mean
+0.50–0.86 ms, DRAW mean 4.5–8.0 (median 4.1–7.3, 95th 7.2–12.8), REPLAY median 0.8–1.4 (95th 1.5–2.7), INTEROP mean
+0.40–0.68, FRAME median 5.9–10.3 (95th 10.1–17.7); about 230 ops and 17,800 numbers a frame. (Real animation frames, 30 s:
+UPDATE 1.29, DRAW 3.50, REPLAY 0.66, INTEROP 0.43, FRAME 5.92 ms mean over 351 frames; each ran about 85 ms of game.)
+Every bench, before and after, had one very long REPLAY (0.8–4 s, once: most likely the browser catching up on a canvas
+it never got to show while the bench held the page; not seen in real frames), so REPLAY and FRAME are read by their
+medians and 95th percentiles, not their means. So on this PC a frame's JavaScript fits 16.7 ms at the median and
+mostly at the 95th percentile, and C# recording is 60–70 % of it. *Cost to change:* none.
+
+**D233. One copy of the frame, one call for the page's state.** Each frame used to copy the command buffer twice (C#
+`ToArray`, 78–144 KB, a new large-object-heap array every frame; then the marshaller copied it into a new JavaScript
+array) and make about 11 calls into .NET (Frame, TakeStrings, State, Tilt, SwitchLabel, FireLabel, FireReady, GunHeat,
+GunsLocked, LastUpdateMs, LastDrawMs), the last two even without `?stats`. Now JavaScript makes one call, `Frame`: C# runs
+and records the frame, then calls `replayFrame` in main.js ([JSImport]) with the recorder's own buffer as a
+`JSType.MemoryView` span, which JavaScript reads in place through a Float64Array view of WebAssembly memory (the runtime's
+`_unsafe_create_view()`; nothing in the replay calls back into .NET, so the memory cannot move or grow meanwhile; if a
+later runtime drops that method the page falls back to `slice()`, one copy). The string table goes along only when it
+differs from the frame before's (`PhoneSession.StringsChanged`); the labels are fetched (`Labels()`) only when
+`PhoneSession.LabelsVersion` changes. `Frame` returns a 12-number `FrameReport` (state, tilt, FIRE ready, gun heat, guns
+locked, the two C# times, the labels' version). The `CommandRecorder` format is unchanged. Same picture, alternating
+builds, three pairs (before → after): INTEROP 0.49 → 0.20, 0.28 → 0.11, 0.60 → 0.26 ms (−55 to −60 %); FRAME median 5.1 →
+4.3, 3.0 → 2.6, 7.2 → 6.1 ms (−13 to −16 %); DRAW mean 4.01 → 3.26, 2.41 → 2.15, 5.47 → 4.61 ms (lower each time, probably
+less garbage to collect without the per-frame copy). Driving: INTEROP mean 0.19–0.30 ms after against 0.40–0.68 before.
+The canvas's pixels are the same before and after (same SHA-256 of the start screen's picture). *Cost to change:* low.
+
+**D234. The brief's levers: none applied.** The target is met here at the median (D232/D233), and none of the levers
+moves the largest part, C# recording in the interpreter:
+1. *DPR cap 1.5:* this browser reports DPR 1, so the cap changes nothing here. Forcing the page's DPR to 1, 1.5 and 2 in
+   turn (canvas 956, 1,434 and 1,912 pixels wide) left REPLAY the same within noise (median 0.9–1.7 ms each), because the
+   canvas's pixels are filled later on the GPU, which these numbers do not see. It would cost sharpness on the iPhone
+   (DPR 3, drawn at 2) for a gain that cannot be shown here: the cap stays 2. Try 1.5 if the iPhone's `?stats` shows a low
+   FPS while UPDATE + DRAW + REPLAY + INTEROP stay well under 16 ms (the time going into filling pixels).
+2. *Merging strokes:* at most part of REPLAY (about 1 ms here), and it can change the picture: strokes in one path are
+   covered once, separate strokes are composited one over another, so overlapping translucent strokes (all the glow)
+   would come out dimmer where they cross, and even opaque strokes of one colour differ in their antialiased edge pixels
+   where they touch (for example at shared end points). Not done; Full glow stays exactly as it was.
+3. *WebAssembly AOT:* the lever that addresses DRAW (2–9 ms here, depending on the laptop's warmth; the median frame's
+   largest part). Needs `dotnet workload install wasm-tools`, which needs the owner's OK; not installed. Suggested rule
+   for the try-out: if the iPhone's `?stats` shows DRAW above about 8 ms or FRAME above about 12 ms while driving, AOT is
+   the next step; if not, it is not needed.
+4. *Glow on the phone:* same busy picture, settings alternated three times: NO HALO and LIGHT record 177 ops and 11,039
+   numbers against FULL's 208 and 14,359 (−23 %), but DRAW's median did not clearly change (FULL 5.9, 3.3, 6.0; NO HALO
+   5.7, 3.7, 5.8; LIGHT 5.7, 5.2, 4.1 ms): the C# time goes into working out the picture, not into writing halo strokes.
+   Its gain would be in filling the wide translucent halo strokes on the GPU, not measurable here. Stays FULL by default;
+   `?glow=nohalo|light` remains for the try-out. Windows is untouched.
+*Cost to change:* low each (a constant, a project property, or a default).

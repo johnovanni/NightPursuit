@@ -10,29 +10,86 @@ const fmt = (v, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : '-');
 const signed = (v, digits = 1) => (v >= 0 ? '+' : '') + fmt(v, digits);
 
 // Frames per second and mean times, over half-second windows.
-const win = { start: 0, frames: 0, update: 0, draw: 0, replay: 0 };
-let shown = { fps: 0, update: 0, draw: 0, replay: 0 };
+const KEYS = ['update', 'draw', 'replay', 'interop', 'frame'];
+const win = { start: 0, frames: 0, update: 0, draw: 0, replay: 0, interop: 0, frame: 0 };
+let shown = { fps: 0, update: 0, draw: 0, replay: 0, interop: 0, frame: 0 };
 
-/** Adds a frame to the readout (only with ?stats). */
+// Every frame's times since nightStatsReset() (at most MAX_SAMPLES), for nightStatsSummary() and nightBench().
+const MAX_SAMPLES = 20000;
+let samples = [];
+
+/**
+ * Adds a frame to the readout (only with ?stats). f: updateMs (C# game), drawMs (C# recording), replayMs (canvas
+ * replay in JavaScript), interopMs (time in the calls between JavaScript and .NET, less the C# work they did), frameMs
+ * (the whole frame's JavaScript time, from the game call to here), and what the readout shows.
+ */
 export function updateStats(t, f) {
     if (!statsOn) return;
+    if (samples.length < MAX_SAMPLES) samples.push([f.updateMs, f.drawMs, f.replayMs, f.interopMs, f.frameMs, f.ops, f.numbers]);
     if (win.start === 0) win.start = t;
     win.frames++;
     win.update += f.updateMs;
     win.draw += f.drawMs;
     win.replay += f.replayMs;
+    win.interop += f.interopMs;
+    win.frame += f.frameMs;
     if (t - win.start >= 500) {
         const n = win.frames;
-        shown = { fps: n * 1000 / (t - win.start), update: win.update / n, draw: win.draw / n, replay: win.replay / n };
-        Object.assign(win, { start: t, frames: 0, update: 0, draw: 0, replay: 0 });
+        shown = { fps: n * 1000 / (t - win.start) };
+        for (const k of KEYS) shown[k] = win[k] / n;
+        Object.assign(win, { start: t, frames: 0, update: 0, draw: 0, replay: 0, interop: 0, frame: 0 });
     }
     const m = f.motion, tilt = f.tilt;
     el('stats').textContent =
         `FPS ${fmt(shown.fps, 1)}   UPDATE ${fmt(shown.update)} MS   DRAW ${fmt(shown.draw)} MS   REPLAY ${fmt(shown.replay)} MS\n` +
-        `OPS ${f.ops}   NUMBERS ${f.numbers}   ${f.w}x${f.h} @${f.dpr}   GLOW ${f.glow}\n` +
+        `INTEROP ${fmt(shown.interop)} MS   FRAME ${fmt(shown.frame)} MS   OPS ${f.ops}   NUMBERS ${f.numbers}\n` +
+        `${f.w}x${f.h} @${f.dpr}   GLOW ${f.glow}\n` +
         `GRAVITY ${signed(m.ax, 2)} ${signed(m.ay, 2)} ${signed(m.az, 2)}   ANGLE ${m.angle}   EVENTS ${m.events}\n` +
         `WHEEL ${signed(tilt[0])}°   PITCH ${signed(tilt[1])}°\n` +
         `STEER ${signed(tilt[2], 2)}   GAS ${fmt(tilt[3])}   BRAKE ${fmt(tilt[4])}`;
+}
+
+/** Forgets the frames so far (window.nightStatsReset()). */
+export function resetStats() {
+    samples = [];
+    Object.assign(win, { start: 0, frames: 0, update: 0, draw: 0, replay: 0, interop: 0, frame: 0 });
+}
+
+/**
+ * The frames since the last reset (window.nightStatsSummary()): for each time the mean, median, 95th percentile and
+ * maximum in ms; the mean ops and numbers per frame.
+ */
+export function statsSummary() {
+    const n = samples.length;
+    const out = { frames: n };
+    if (n === 0) return out;
+    const r = v => Math.round(v * 1000) / 1000;
+    KEYS.forEach((k, j) => {
+        const v = samples.map(s => s[j]).sort((a, b) => a - b);
+        out[k] = { mean: r(v.reduce((a, b) => a + b, 0) / n), p50: r(v[Math.floor(n / 2)]), p95: r(v[Math.min(n - 1, Math.floor(n * 0.95))]), max: r(v[n - 1]) };
+    });
+    out.ops = Math.round(samples.reduce((a, s) => a + s[5], 0) / n);
+    out.numbers = Math.round(samples.reduce((a, s) => a + s[6], 0) / n);
+    return out;
+}
+
+/**
+ * window.nightBench(frames, frozen): runs that many frames back to back, each 1/60 s of game time (none when frozen:
+ * the same moment drawn again and again, to compare settings on the same picture), without waiting for the screen, and
+ * returns statsSummary() of them. For measuring where a frame's time goes when the browser throttles its animation
+ * frames (a hidden tab or pane). Play goes on afterwards from where the bench left it.
+ * @param {(t: number) => void} step one frame of the page
+ * @param {() => void} done called before and after (the page forgets the frame time)
+ */
+export function bench(frames, step, done, frozen = false) {
+    resetStats();
+    done();
+    const t0 = performance.now();
+    for (let k = 0; k < frames; k++) step(frozen ? t0 : t0 + k * 1000 / 60);
+    const summary = statsSummary();
+    done();
+    resetStats();
+    return summary;
 }
 
 export function showStats() {

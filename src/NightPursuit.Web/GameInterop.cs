@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using NightPursuit.Phone;
@@ -38,9 +39,21 @@ public static partial class GameInterop
 
     // --- each animation frame ---------------------------------------------------------------------------------
 
+    static readonly double[] Report = new double[FrameReport.Length];
+
     /// <summary>
-    /// Maps the raw gravity reading through the tilt mapper, runs <paramref name="seconds"/> of play and returns the frame's
-    /// draw commands (the format is in CommandRecorder's header; the strings come from <see cref="TakeStrings"/>).
+    /// Replays a frame on the page's canvas (<c>replayFrame</c> in main.js). <paramref name="commands"/> is the recorder's own
+    /// buffer, seen by JavaScript as a view of WebAssembly memory, valid only during the call; <paramref name="strings"/> is
+    /// the string table, or null when it is the same as the previous frame's.
+    /// </summary>
+    [JSImport("replayFrame", "main")]
+    internal static partial void ReplayFrame([JSMarshalAs<JSType.MemoryView>] Span<double> commands,
+        [JSMarshalAs<JSType.Array<JSType.String>>] string[]? strings);
+
+    /// <summary>
+    /// One animation frame, in one call: maps the raw gravity reading through the tilt mapper, runs
+    /// <paramref name="seconds"/> of play, records the frame and has the page replay it (<see cref="ReplayFrame"/>, with no
+    /// copy of the commands), then returns the <see cref="FrameReport"/> (the same array each call).
     /// </summary>
     /// <param name="ax">accelerationIncludingGravity.x (and y, z), m/s².</param>
     /// <param name="angle">screen.orientation.angle, degrees.</param>
@@ -50,13 +63,18 @@ public static partial class GameInterop
     {
         _tilt = Mapper.Map(ax, ay, az, angle, seconds > 0 ? seconds : 0);
         Session.Frame(seconds, _tilt, guns, w, h);
-        return Session.Commands;
+        var commands = Session.CommandBuffer;
+        // The JavaScript only reads the buffer; the marshaller takes a Span, not a ReadOnlySpan.
+        ReplayFrame(MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(commands), commands.Length),
+            Session.StringsChanged ? Session.Strings : null);
+        FrameReport.Write(Session, _tilt, Report);
+        return Report;
     }
 
-    /// <summary>The latest frame's string table.</summary>
+    /// <summary>SWITCH's and FIRE's labels: fetched when <see cref="FrameReport.LabelsVersion"/> changes.</summary>
     [JSExport]
     [return: JSMarshalAs<JSType.Array<JSType.String>>]
-    public static string[] TakeStrings() => Session.Strings;
+    public static string[] Labels() => [Session.SwitchLabel, Session.FireLabel];
 
     /// <summary>Takes the phone's current pose as neutral (the start tap, RECENTRE).</summary>
     [JSExport]
@@ -64,11 +82,6 @@ public static partial class GameInterop
 
     [JSExport]
     public static bool Calibrated() => Mapper.Calibrated;
-
-    /// <summary>What the phone reads: wheel and pitch (degrees from neutral), steer, gas, brake.</summary>
-    [JSExport]
-    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
-    public static double[] Tilt() => [_tilt.WheelDeg, _tilt.PitchDeg, _tilt.Steer, _tilt.Gas, _tilt.Brake];
 
     // --- the session --------------------------------------------------------------------------------------------
 
@@ -98,21 +111,6 @@ public static partial class GameInterop
     public static void FireSelected() => Session.FireSelected();
 
     [JSExport]
-    public static string SwitchLabel() => Session.SwitchLabel;
-
-    [JSExport]
-    public static string FireLabel() => Session.FireLabel;
-
-    [JSExport]
-    public static bool FireReady() => Session.FireReady;
-
-    [JSExport]
-    public static double GunHeat() => Session.GunHeat;
-
-    [JSExport]
-    public static bool GunsLocked() => Session.GunsLocked;
-
-    [JSExport]
     public static string ResultTitle() => Session.ResultTitle;
 
     [JSExport]
@@ -122,12 +120,6 @@ public static partial class GameInterop
     /// <summary>0 full glow, 1 no halo, 2 light (see <see cref="GlowQuality"/>).</summary>
     [JSExport]
     public static void SetGlow(int quality) => Session.Glow = (GlowQuality)Math.Clamp(quality, 0, 2);
-
-    [JSExport]
-    public static double LastUpdateMs() => Session.LastUpdateMs;
-
-    [JSExport]
-    public static double LastDrawMs() => Session.LastDrawMs;
 
     // --- layout -------------------------------------------------------------------------------------------------
 

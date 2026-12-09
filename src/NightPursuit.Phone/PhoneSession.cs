@@ -30,6 +30,8 @@ public sealed class PhoneSession
     bool _fireLatch;           // after a pause, a restart or a respawn, GUNS stays off until it is let go (as GameLoop's)
     double[]? _commands;
     string[]? _strings;
+    readonly List<string> _lastStrings = [];   // the previous frame's string table, to tell whether it changed
+    string _switchLabel = "", _fireLabel = "";  // the labels last seen, to tell when they change
 
     /// <param name="missionJson">The mission file's text (the Proving Ground).</param>
     /// <param name="seed">Seeds the world and the boss's crash.</param>
@@ -96,7 +98,46 @@ public sealed class PhoneSession
         _commands = null;
         _strings = null;
         LastDrawMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        StringsChanged = TakeNewStrings();
+        string sw = SwitchLabel, fire = FireLabel;
+        if (sw != _switchLabel || fire != _fireLabel)
+        {
+            _switchLabel = sw;
+            _fireLabel = fire;
+            LabelsVersion++;
+        }
     }
+
+    /// <summary>Whether this frame's string table differs from the previous frame's (and remembers this one).</summary>
+    bool TakeNewStrings()
+    {
+        int count = _recorder.StringCount;
+        bool same = count == _lastStrings.Count;
+        for (int i = 0; same && i < count; i++) same = string.Equals(_recorder.GetString(i), _lastStrings[i], StringComparison.Ordinal);
+        if (same) return false;
+        _lastStrings.Clear();
+        for (int i = 0; i < count; i++) _lastStrings.Add(_recorder.GetString(i));
+        return true;
+    }
+
+    /// <summary>
+    /// The latest frame's draw commands without a copy: the recorder's own buffer, valid until the next <see cref="Frame"/>.
+    /// The page reads it straight from WebAssembly memory.
+    /// </summary>
+    public ReadOnlySpan<double> CommandBuffer => _recorder.Buffer;
+
+    /// <summary>
+    /// The latest frame's string table is not the same as the frame before's (a different count, or any string differs).
+    /// The first frame with any text counts as changed. The page fetches <see cref="Strings"/> only then.
+    /// </summary>
+    public bool StringsChanged { get; private set; }
+
+    /// <summary>
+    /// Goes up by one whenever <see cref="SwitchLabel"/> or <see cref="FireLabel"/> changed since the frame before
+    /// (checked at the end of each <see cref="Frame"/>, so a change made between frames shows in the next frame's count).
+    /// The page fetches the labels only when it changes.
+    /// </summary>
+    public int LabelsVersion { get; private set; }
 
     /// <summary>The latest frame's draw commands (the format is in <see cref="CommandRecorder"/>'s header). A new array per frame.</summary>
     public double[] Commands => _commands ??= _recorder.ToArray();

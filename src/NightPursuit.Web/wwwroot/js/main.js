@@ -4,7 +4,7 @@
 import { replay } from './render.js';
 import { reading, sim, touchButton, wireSimKeys } from './controls.js';
 import { initScreens, wireFinaleSkip, S } from './screens.js';
-import { layoutCheck, showStats, updateStats } from './stats.js';
+import { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats } from './stats.js';
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -23,6 +23,13 @@ let failed = false;
 const buttons = {};                         // pause, switch, fire, guns: touchButton()s
 const CONTROL_IDS = ['pause', 'switch', 'fire', 'guns', 'gauge'];
 const shown = { switch: null, fire: null, ready: null, heat: null, locked: null };
+
+// FrameReport (C#): what the numbers game.Frame returns are. Change the two together.
+const R = { State: 0, WheelDeg: 1, PitchDeg: 2, Steer: 3, Gas: 4, Brake: 5, FireReady: 6, GunHeat: 7, GunsLocked: 8, UpdateMs: 9, DrawMs: 10, LabelsVersion: 11 };
+let latest = null;                          // the latest FrameReport
+const labels = { version: -1, sw: '', fire: '' };   // SWITCH's and FIRE's labels, fetched when their version changes
+let frameStrings = [];                      // the latest string table (C# sends it only when it changes)
+const replayed = { ops: 0, ms: 0, numbers: 0 };   // the latest replay, for ?stats
 
 export function start() {
     init().catch(err => {
@@ -64,6 +71,11 @@ async function init() {
     window.addEventListener('pagehide', () => pauseFor('hidden'));
 
     window.nightLayoutCheck = () => layoutCheck({ game, view, controlIds: CONTROL_IDS, refreshLabels });
+    if (statsOn) {
+        window.nightBench = (frames, frozen) => bench(frames, step, () => { lastTime = null; }, !!frozen);
+        window.nightStatsReset = resetStats;
+        window.nightStatsSummary = statsSummary;
+    }
     if (typeof game.ForceStateForDiagnostics === 'function')   // DEBUG builds only
         window.nightForce = which => game.ForceStateForDiagnostics(which);
 
@@ -214,6 +226,11 @@ function fit() {
 
 function frame(t) {
     requestAnimationFrame(frame);
+    step(t);
+}
+
+/** One frame of the page: run the game (which has replayFrame draw it), update the controls and overlays. */
+function step(t) {
     if (failed) return;
     try {
         const seconds = lastTime === null ? 0 : Math.max(0, (t - lastTime) / 1000);
@@ -223,21 +240,27 @@ function frame(t) {
         // Behind the start screen and the RECENTRE screen, and while upright, the road stands still.
         const live = started && !screens.holding && !document.body.classList.contains('portrait');
         const r = reading();
-        const commands = game.Frame(live ? seconds : 0, r.ax, r.ay, r.az, r.angle, live && gunsHeld(), view.w, view.h);
-        const strings = game.TakeStrings();
-        const t0 = performance.now();
-        const ops = replay(ctx, commands, strings, view.dpr);
-        const replayMs = performance.now() - t0;
+        const f0 = performance.now();
+        const report = game.Frame(live ? seconds : 0, r.ax, r.ay, r.az, r.angle, live && gunsHeld(), view.w, view.h);
+        if (report[R.LabelsVersion] !== labels.version) {
+            const [sw, fire] = game.Labels();
+            Object.assign(labels, { version: report[R.LabelsVersion], sw, fire });
+        }
+        const callsMs = performance.now() - f0;
+        latest = report;
 
-        const state = game.State();
-        const tilt = game.Tilt();
-        refreshButtons();
+        const tilt = [report[R.WheelDeg], report[R.PitchDeg], report[R.Steer], report[R.Gas], report[R.Brake]];
+        refreshButtons(report);
         if (!el('controls').hidden) drawGauge(tilt);
-        screens.update(state);
-        updateStats(t, {
-            updateMs: game.LastUpdateMs(), drawMs: game.LastDrawMs(), replayMs, ops, numbers: commands.length,
-            w: view.w, h: view.h, dpr: view.dpr, glow: GLOW_NAMES[glow], motion: reading(), tilt,
-        });
+        screens.update(report[R.State]);
+        if (statsOn) {
+            const updateMs = report[R.UpdateMs], drawMs = report[R.DrawMs];
+            updateStats(t, {
+                updateMs, drawMs, replayMs: replayed.ms, interopMs: callsMs - updateMs - drawMs - replayed.ms,
+                frameMs: performance.now() - f0, ops: replayed.ops, numbers: replayed.numbers,
+                w: view.w, h: view.h, dpr: view.dpr, glow: GLOW_NAMES[glow], motion: reading(), tilt,
+            });
+        }
     } catch (err) {
         failed = true;
         console.error(err);
@@ -247,12 +270,28 @@ function frame(t) {
     }
 }
 
+/**
+ * Replays the frame the game just recorded (called from C#, GameInterop.ReplayFrame, inside game.Frame).
+ * @param memory the recorder's numbers as a .NET Span: read in place through a Float64Array view of WebAssembly memory,
+ *   valid only during this call (nothing here calls back into .NET, so the memory cannot move or grow meanwhile)
+ * @param {string[]|null} strings the frame's string table, or null when it is the same as the previous frame's
+ */
+export function replayFrame(memory, strings) {
+    if (strings) frameStrings = strings;
+    // _unsafe_create_view is the runtime's no-copy view; slice() (one copy) is the fallback should it ever go away.
+    const d = typeof memory._unsafe_create_view === 'function' ? memory._unsafe_create_view() : memory.slice();
+    const t0 = performance.now();
+    replayed.ops = replay(ctx, d, frameStrings, view.dpr);
+    replayed.ms = performance.now() - t0;
+    replayed.numbers = d.length;
+}
+
 /** SWITCH and FIRE labels, FIRE dimmed when not ready, the guns' heat and LOCKED. DOM writes only on a change. */
-function refreshButtons() {
-    const sw = game.SwitchLabel(), fire = game.FireLabel(), ready = game.FireReady();
-    const heat = Math.round(game.GunHeat() * 100), locked = game.GunsLocked();
-    if (sw !== shown.switch) el('switchLabel').textContent = shown.switch = sw;
-    if (fire !== shown.fire) el('fireLabel').textContent = shown.fire = fire;
+function refreshButtons(report) {
+    if (!report) return;
+    const ready = report[R.FireReady] === 1, heat = Math.round(report[R.GunHeat] * 100), locked = report[R.GunsLocked] === 1;
+    if (labels.sw !== shown.switch) el('switchLabel').textContent = shown.switch = labels.sw;
+    if (labels.fire !== shown.fire) el('fireLabel').textContent = shown.fire = labels.fire;
     if (ready !== shown.ready) el('fire').classList.toggle('dim', !(shown.ready = ready));
     if (heat !== shown.heat) el('gunsHeat').style.width = `${(shown.heat = heat)}%`;
     if (locked !== shown.locked) {
@@ -265,7 +304,7 @@ function refreshButtons() {
 /** After the layout check has written sample labels: write the real ones again. */
 function refreshLabels() {
     for (const k of Object.keys(shown)) shown[k] = null;
-    refreshButtons();
+    refreshButtons(latest);
 }
 
 /** The tilt gauge: the wheel's turn on an arc (marks at full lock, 30°) and a gas (up) / brake (down) bar. */

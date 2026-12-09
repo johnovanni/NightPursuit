@@ -235,6 +235,76 @@ public class PhoneSessionTests
     }
 
     [Fact]
+    public void CommandBuffer_IsTheFrameWithoutACopy()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(gas: 1), false, W, H);
+        var buffer = s.CommandBuffer;
+        Assert.True(buffer.Length > 0);
+        Assert.Equal(s.Commands, buffer.ToArray());
+        Assert.True(buffer == s.CommandBuffer);                  // the same memory each time it is asked for, not a copy
+    }
+
+    [Fact]
+    public void StringsChanged_OnlyWhenTheTableDiffers()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.True(s.StringsChanged);                           // the first frame with text
+        s.Frame(0, Tilt(), false, W, H);
+        Assert.False(s.StringsChanged);                          // nothing moved: the same words
+        s.Frame(0, Tilt(gas: 1), false, W, H);
+        Assert.True(s.StringsChanged);                           // the help went away at the first gas
+        Assert.DoesNotContain("PAUSE: TOP RIGHT", s.Strings);
+        s.Frame(0, Tilt(gas: 1), false, W, H);
+        Assert.False(s.StringsChanged);
+    }
+
+    [Fact]
+    public void LabelsVersion_GoesUpWhenALabelChanges()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(), false, W, H);
+        int v = s.LabelsVersion;
+        Assert.True(v > 0);
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.Equal(v, s.LabelsVersion);
+        s.Switch();                                               // OIL ×5 → SMOKE ×3
+        Assert.Equal(v, s.LabelsVersion);                         // counted at the next frame
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.Equal(v + 1, s.LabelsVersion);
+        Assert.Equal("SMOKE ×3", s.SwitchLabel);
+    }
+
+    [Fact]
+    public void FrameReport_HasTheFramesNumbers()
+    {
+        var s = NewSession();
+        var tilt = new TiltReading(0.5, 0.25, 0, 12, 8);
+        s.Frame(Frame60, tilt, false, W, H);
+        var report = new double[FrameReport.Length];
+        FrameReport.Write(s, tilt, report);
+        Assert.Equal((int)PhoneState.Playing, report[FrameReport.State]);
+        Assert.Equal(12, report[FrameReport.WheelDeg]);
+        Assert.Equal(8, report[FrameReport.PitchDeg]);
+        Assert.Equal(0.5, report[FrameReport.Steer]);
+        Assert.Equal(0.25, report[FrameReport.Gas]);
+        Assert.Equal(0, report[FrameReport.Brake]);
+        Assert.Equal(1, report[FrameReport.FireReady]);
+        Assert.Equal(s.GunHeat, report[FrameReport.GunHeat]);
+        Assert.Equal(0, report[FrameReport.GunsLocked]);
+        Assert.Equal(s.LastUpdateMs, report[FrameReport.UpdateMs]);
+        Assert.Equal(s.LastDrawMs, report[FrameReport.DrawMs]);
+        Assert.Equal(s.LabelsVersion, report[FrameReport.LabelsVersion]);
+
+        s.Pause();
+        s.Frame(Frame60, tilt, false, W, H);
+        FrameReport.Write(s, tilt, report);
+        Assert.Equal((int)PhoneState.Paused, report[FrameReport.State]);
+        Assert.Throws<ArgumentException>(() => FrameReport.Write(s, tilt, new double[FrameReport.Length - 1]));
+    }
+
+    [Fact]
     public void Help_HidesAtFirstGas()
     {
         var s = NewSession();
