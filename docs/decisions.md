@@ -2227,3 +2227,15 @@ method returns the line "including the label and its padding", but its test case
 `TrafficWords` and `PoliceWords` did), and `TrafficLine(m)` and `PoliceLine(m)` add the "TRAFFIC   " and "POLICE    "
 labels. `Loadout(m)` and `Road(m)` return the whole line. The Windows screen now calls the four line methods and its
 text is unchanged. *Cost to change:* none.
+
+**D245. Windows unchanged after the shared-code moves (Tasks 2 and 3).** The 596 baseline pictures (`tools/phone/baseline.ps1`)
+were taken twice before any change: identical, so no picture is on the noise list. After Tasks 2 and 3, 592 are identical
+and 4 differ, each only in its words: `screen-briefing-2.png` (HARBOUR LIGHTS → HARBOR LIGHTS, "old harbour" → "old
+harbor"), `screen-briefing-4.png` ("Grey Warden" → "Gray Warden" in the text and BOSS: GRAY WARDEN; the boss portrait
+is the same pixel for pixel) and `screen-complete.png` / `screen-complete-extra.png` (GREY WARDEN DESTROYED → GRAY
+WARDEN DESTROYED; the plan expected the boss name might show elsewhere). Timing: the plan asked for ±5 %; OnRender
+measured 1.512 ms before, then 2.651 ms and 1.705 ms in two runs after. Ruled as noise on this PC, not a change: the
+"rasterising" figure, which is WPF's own work and touches none of the moved code, moved by the same ratio (118 → 227 →
+138 ms), and the code the timing draws (the play scene) was not changed; only the briefing portrait and the briefing
+words moved. All runs are far inside the 8 ms budget. *Cost if wrong:* a slowdown of about 0.2 ms a frame on Windows,
+which the stage 2 final review's re-measure would show.
