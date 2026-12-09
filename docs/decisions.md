@@ -2249,3 +2249,49 @@ wants to look at it in the browser's tools. *Cost to change:* one `Remove` call 
 SETTINGS CANNOT BE SAVED IN THIS BROWSER WINDOW." once on the title, so the save methods return no notice then
 (the "STORAGE IS FULL" text would be wrong and would repeat). Only a refused write on an available store returns a notice.
 *Cost to change:* none.
+
+**D248. The screen model's shape (PhoneFlow, Task 7).** The brief fixes the fields; the calls inside them: the briefing's
+`Left` and `Right` are plain lines in a fixed order (MISSION n OF 6 or PRACTICE, the briefing text, LOADOUT, ROAD,
+TRAFFIC, POLICE, SCORE / SPARE CARS; then BOSS, PHASES and the missile line, or the NO BOSS line), and the page colors
+them by place, as §6.2 lists (the model's title is always drawn amber). The saved game's line
+"MISSION 3: GLASS CANYON · SCORE 12345 · SPARE CARS 2" is the CONTINUE GAME button's `Note` ("under it", §6.2), with
+the score in Windows' five places (SCORE 00500). The build version is a new `Footer` field (small and gray at the
+bottom), set only on the title. The quit check and the new-game check have no big button (neither answer is the
+obvious one). High-score rows keep Windows' two-place rank (" 1. JMA   18450   MISSION 4"), so ten rows line up.
+*Cost to change:* small; the page (Task 9) is the only reader.
+
+**D249. RECENTER and UPDATE are the page's buttons; offline and update lines from §6.7.** Both are in the model (so the
+page draws them with the others) but `Tap` ignores their ids: RECENTER calibrates on the page and resumes the session
+itself, and the flow notices at the next frame (back to play, with the pause-menu settings applied as RESUME does);
+UPDATE asks the service worker to swap in the new build (Task 11). The title's lines are §6.7's, which agree with the
+controller's ruling: "GETTING READY FOR OFFLINE PLAY…" (OfflineStatus 0, also the value until the page says),
+"READY TO PLAY OFFLINE" (1), nothing (2); "A NEW VERSION IS READY" (green) with UPDATE. *Cost to change:* a `case`
+each in `PhoneFlow.Tap`.
+
+**D250. The Patrol Ground has a boss.** The brief's `Briefing_NoBoss_SaysReachTheEnd` and Task 9's walk-through expect
+the Patrol Ground's briefing to say "NO BOSS: REACH THE END OF THE ROAD", but its file has the Night Heron (two
+phases), and every other bundled mission has a boss too. The mission files are not changed; the test checks the line on
+a copy of the Patrol Ground with its boss taken out, and also that the real one shows BOSS: NIGHT HERON. Task 9's step 3
+should expect the boss lines. *Cost to change:* none.
+
+**D251. NEW GAME, confirmed, starts the new game at once.** "YES, NEW GAME" removes the saved game (§6.3) and opens
+mission 1's briefing, which saves mission 1, score 0, three spare cars as every new game does; it does not go back to
+the title first. *Cost to change:* one line.
+
+**D252. A pending score stays saved until the high scores are.** When SAVE on the initials screen cannot write the high
+scores (storage full), the entry is in this session's table (shown with NEW) and the notice says so, but the pending
+score in `nightpursuit.game` is kept, so the next start asks for the initials again instead of losing the score. Once the
+table is written (or storage is unavailable, where nothing is kept anyway) the pending score is removed. A pending
+score that no longer qualifies when the game starts (the table changed in another window) is dropped without asking.
+A practice link opened while a score is pending plays first; its TITLE then opens the initials, so a new game cannot
+overwrite the waiting score. *Cost to change:* small.
+
+**D253. Notices follow Windows' rule.** As `ScreenFlow`: a problem raised by a tap that changes the screen shows on the
+next screen and is cleared at the change after; a settings-save failure shows at once on the settings screen. "SCORES
+AND SETTINGS CANNOT BE SAVED IN THIS BROWSER WINDOW." is such a notice on the first screen (the title, or a test link's
+briefing), so it is said once. *Cost to change:* small.
+
+**D254. Practice results.** PLAY AGAIN starts the mission over at once, without the hold screen (as stage 1; the phone is
+already in the hand). A practice game quit from its briefing has no run, so its result offers TITLE only. The lines are
+Windows' for each result, including MISSION FAILED's "YOU LOSE A SPARE CAR" (Windows says it in practice too).
+`PhoneSession.CanRestart` and `Restart` are practice-only, as `Game.RestartMission` is. *Cost to change:* small.

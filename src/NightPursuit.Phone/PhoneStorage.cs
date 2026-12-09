@@ -41,6 +41,9 @@ public sealed class PhoneStorage(IPhoneStore store)
     public const string SettingsKey = "nightpursuit.settings", ScoresKey = "nightpursuit.highscores", GameKey = "nightpursuit.game";
     public const string UnavailableNotice = "SCORES AND SETTINGS CANNOT BE SAVED IN THIS BROWSER WINDOW.";
 
+    /// <summary>False when the browser refuses storage altogether (the flow then says <see cref="UnavailableNotice"/> once).</summary>
+    public bool Available => store.Available;
+
     /// <summary>
     /// Unreadable settings or scores are replaced by defaults or a new table with a notice; the bad text is left in
     /// place until the next save overwrites it. An unreadable saved game is removed.

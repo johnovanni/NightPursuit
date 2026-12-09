@@ -1,6 +1,7 @@
 using NightPursuit.Core.Control;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Missions;
+using NightPursuit.Core.Session;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Render;
@@ -519,5 +520,82 @@ public class PhoneSessionTests
             Assert.True(light < full, $"{light} < {full}");
         }
         finally { LineArt.Quality = GlowQuality.Full; }
+    }
+
+    // ---- a session on a Game (stage 2) ----
+
+    static Game CampaignGame(int missionIndex = 0)
+    {
+        var missions = PhoneFlowTests.Missions.Campaign;
+        var g = Game.ContinueAt(missions, new FeelSettings(), new GameSettings(), missionIndex, 0, 3);
+        g.StartMission();
+        return g;
+    }
+
+    [Fact]
+    public void OnGame_PlaysItsRun_FrameCallsGameUpdate()
+    {
+        var g = CampaignGame();
+        var s = new PhoneSession(g);
+        Assert.Same(g, s.Game);
+        Assert.Same(g.Run, s.Run);
+        Run(s, 1, Tilt(gas: 1));
+        Assert.True(g.Run!.World.Time > 0.9);
+        s.Run.ForceStateForDiagnostics(RunState.Completed);
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.Equal(GameStage.MissionComplete, g.Stage);   // Game.Update saw the end
+    }
+
+    [Fact]
+    public void OnGame_NotStarted_Throws()
+    {
+        var g = Game.ContinueAt(PhoneFlowTests.Missions.Campaign, new FeelSettings(), new GameSettings(), 0, 0, 3);
+        Assert.Throws<ArgumentException>(() => new PhoneSession(g));
+    }
+
+    [Fact]
+    public void OnGame_HelpInMission1AndPractice_Only()
+    {
+        Assert.True(new PhoneSession(CampaignGame(0)).ShowHelp);
+        Assert.False(new PhoneSession(CampaignGame(1)).ShowHelp);
+        Assert.True(NewSession().ShowHelp);   // practice
+        var s = new PhoneSession(CampaignGame(1));
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.DoesNotContain("PAUSE: TOP RIGHT", s.Strings);
+    }
+
+    [Fact]
+    public void OnGame_Campaign_RestartDoesNothing()
+    {
+        var s = new PhoneSession(CampaignGame());
+        Run(s, 1, Tilt(gas: 1));
+        var world = s.Run.World;
+        s.Pause();
+        Assert.False(s.CanRestart);
+        s.Restart();
+        Assert.Same(world, s.Run.World);
+        Assert.Equal(PhoneState.Paused, s.State);
+    }
+
+    [Fact]
+    public void Shake_ReachesTheFrame()
+    {
+        var s = NewSession();
+        Assert.True(s.Shake);
+        s.Shake = false;
+        Assert.False(s.Shake);
+    }
+
+    [Fact]
+    public void StageOneConstructor_IsAPracticeGameWithThatSeed()
+    {
+        var s = new PhoneSession(ProvingGroundJson, 5);
+        Assert.True(s.Game.Practice);
+        Assert.Single(s.Game.Missions);
+        Assert.Equal("proving-ground", s.Game.Mission.Id);
+        var t = new PhoneSession(ProvingGroundJson, 5);
+        Run(s, 2, Tilt(gas: 1));
+        Run(t, 2, Tilt(gas: 1));
+        Assert.Equal(s.Run.World.Agents.Select(a => a.Distance), t.Run.World.Agents.Select(a => a.Distance));
     }
 }

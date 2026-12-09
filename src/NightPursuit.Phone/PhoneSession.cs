@@ -12,40 +12,59 @@ namespace NightPursuit.Phone;
 public enum PhoneState { Playing, Paused, Respawning, Finale, Completed, GameOver, Escaped }
 
 /// <summary>
-/// One mission played on the phone. Each animation frame the page passes the elapsed time, the tilt and whether GUNS is
-/// held; the session runs the mission (Core's fixed steps and 0.25 s stall cap), advances the effects and draws the frame
-/// into a command buffer that the page replays on its canvas. The other buttons call <see cref="Switch"/>,
+/// One mission played on the phone: the current run of a Core <see cref="Core.Session.Game"/>. Each animation frame the
+/// page passes the elapsed time, the tilt and whether GUNS is held; the session runs the mission (Core's fixed steps and
+/// 0.25 s stall cap, through <see cref="Core.Session.Game.Update"/>), advances the effects and draws the frame into a
+/// command buffer that the page replays on its canvas. The other buttons call <see cref="Switch"/>,
 /// <see cref="FireSelected"/>, <see cref="Pause"/> and so on between frames.
 /// </summary>
 public sealed class PhoneSession
 {
-    readonly MissionDefinition _def;
-    readonly MissionRun _run;
+    readonly Game _game;
     readonly FrameRenderer _renderer = new();
     readonly CommandRecorder _recorder = new();
     readonly FrameState _state = new() { Labels = PhoneLabels.Labels, Profile = PhoneLayout.Profile };
     TouchWeapons _weapons = new();
     bool _paused;              // the page's pause; MissionRun cannot pause a respawn, so the session holds it here
-    bool _helpShowing = true;  // the controls help, until the first gas (as on Windows)
+    bool _helpShowing;         // the controls help, until the first gas (as on Windows)
     bool _fireLatch;           // after a pause, a restart or a respawn, GUNS stays off until it is let go (as GameLoop's)
     double[]? _commands;
     string[]? _strings;
     readonly List<string> _lastStrings = [];   // the previous frame's string table, to tell whether it changed
     string _switchLabel = "", _fireLabel = "";  // the labels last seen, to tell when they change
 
-    /// <param name="missionJson">The mission file's text (the Proving Ground).</param>
-    /// <param name="seed">Seeds the world and the boss's crash.</param>
-    public PhoneSession(string missionJson, int seed)
+    /// <summary>Plays <paramref name="game"/>'s current run (<see cref="Core.Session.Game.StartMission"/> already called).</summary>
+    /// <exception cref="ArgumentException">The game has no run yet.</exception>
+    public PhoneSession(Game game)
     {
-        _def = MissionLoader.Load(missionJson, "mission");
-        var finales = new FinalePicker(new SeededRng(seed));
-        _run = new MissionRun(_def, new FeelSettings(), seed, new RunStart(), finales.Next);
+        if (game.Stage != GameStage.Playing || game.Run is null)
+            throw new ArgumentException("The game's mission has not started (call StartMission first).", nameof(game));
+        _game = game;
+        // As on Windows: the controls help in the campaign's first mission only; practice always shows it.
+        _helpShowing = game.Practice || game.MissionIndex == 0;
     }
 
-    internal MissionRun Run => _run;
+    /// <summary>Stage 1's session: a practice game of one mission with <paramref name="seed"/> for its world and boss crash.</summary>
+    /// <param name="missionJson">The mission file's text (the Proving Ground).</param>
+    /// <param name="seed">Seeds the world and the boss's crash.</param>
+    public PhoneSession(string missionJson, int seed) : this(PracticeGame(missionJson, seed)) { }
+
+    static Game PracticeGame(string missionJson, int seed)
+    {
+        var def = MissionLoader.Load(missionJson, "mission");
+        var game = new Game([def], new FeelSettings(), new GameSettings(), practice: true, seed, new FinalePicker(new SeededRng(seed)));
+        game.StartMission();
+        return game;
+    }
+
+    /// <summary>The game whose run this session plays.</summary>
+    public Game Game => _game;
+
+    // A practice restart rebuilds the same MissionRun, so the run never changes under the session.
+    internal MissionRun Run => _game.Run!;
     internal FrameRenderer Renderer => _renderer;
 
-    public PhoneState State => _paused ? PhoneState.Paused : _run.State switch
+    public PhoneState State => _paused ? PhoneState.Paused : Run.State switch
     {
         RunState.Paused => PhoneState.Paused,
         RunState.Respawning => PhoneState.Respawning,
@@ -77,17 +96,17 @@ public sealed class PhoneSession
         if (!_paused)
         {
             if (_helpShowing && !Covered && tilt.Gas > 0.2) _helpShowing = false;   // tilt away to start
-            _run.Update(new ControlFrame
+            _game.Update(new ControlFrame
             {
                 PadConnected = true, PadSteer = tilt.Steer, PadGas = tilt.Gas, PadBrake = tilt.Brake, Fire = guns,
             }, seconds);
         }
         bool covered = Covered;
         if (State is not (PhoneState.Playing or PhoneState.Finale)) _fireLatch = true;
-        _state.Run = _run;
+        _state.Run = Run;
         _state.Covered = covered;
         _state.ShowHelp = _helpShowing && !covered;
-        _state.Effects.Absorb(_run.World);   // a restarted run's new world clears the old effects
+        _state.Effects.Absorb(Run.World);   // a restarted run's new world clears the old effects
         if (!covered) _state.Effects.Update(seconds);   // behind the pause menu or the result the road is frozen, explosions included
         LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 
@@ -149,7 +168,7 @@ public sealed class PhoneSession
     public void Pause()
     {
         if (State is not (PhoneState.Playing or PhoneState.Respawning or PhoneState.Finale)) return;
-        if (_run.State is RunState.Playing or RunState.Finale) _run.Handle(new GameAction(ActionKind.Pause));
+        if (Run.State is RunState.Playing or RunState.Finale) Run.Handle(new GameAction(ActionKind.Pause));
         _paused = true;
     }
 
@@ -158,25 +177,30 @@ public sealed class PhoneSession
         if (!_paused) return;
         _paused = false;
         _fireLatch = true;
-        if (_run.State == RunState.Paused) _run.Handle(new GameAction(ActionKind.Pause));
+        if (Run.State == RunState.Paused) Run.Handle(new GameAction(ActionKind.Pause));
     }
 
-    /// <summary>Whether <see cref="Restart"/> would start the mission over now: paused (not during a respawn) or over.</summary>
-    public bool CanRestart => _run.CanRestart;
+    /// <summary>
+    /// Whether <see cref="Restart"/> would start the mission over now: practice only (as Windows), paused (not during a
+    /// respawn) or over.
+    /// </summary>
+    public bool CanRestart => _game.Practice && Run.CanRestart;
 
     /// <summary>
-    /// Starts the mission over: from the pause menu (RESTART) or the result (PLAY AGAIN). Paused during a respawn, Core says to
-    /// wait for the new car and the game stays paused. While playing it does nothing.
+    /// Practice only: starts the mission over (<see cref="Core.Session.Game.RestartMission"/>), from the pause menu
+    /// (RESTART) or the result (PLAY AGAIN). Paused during a respawn, Core says to wait for the new car and the game stays
+    /// paused. While playing, and in the campaign, it does nothing.
     /// </summary>
     public void Restart()
     {
-        if (!_paused && !_run.CanRestart) return;
-        if (!_run.CanRestart)
+        if (!_game.Practice) return;
+        if (!_paused && !Run.CanRestart) return;
+        if (!Run.CanRestart)
         {
-            _run.Handle(new GameAction(ActionKind.Restart));   // "RESTART AFTER THE RESPAWN"
+            Run.Handle(new GameAction(ActionKind.Restart));   // "RESTART AFTER THE RESPAWN"
             return;
         }
-        _run.Handle(new GameAction(ActionKind.Restart));
+        if (!_game.RestartMission()) return;
         _paused = false;
         _fireLatch = true;
         _weapons = new TouchWeapons();
@@ -185,33 +209,43 @@ public sealed class PhoneSession
     /// <summary>Skips the boss's crash (a tap anywhere in the finale, after its first second).</summary>
     public void SkipFinale()
     {
-        if (State == PhoneState.Finale) _run.Handle(new GameAction(ActionKind.SkipFinale));
+        if (State == PhoneState.Finale) Run.Handle(new GameAction(ActionKind.SkipFinale));
     }
 
     /// <summary>SWITCH: the next weapon that has charges.</summary>
     public void Switch()
     {
-        if (!Covered) _weapons.Switch(_run.World.Loadout);
+        if (!Covered) _weapons.Switch(Run.World.Loadout);
     }
 
     /// <summary>FIRE: uses the selected weapon when it is ready (in play only; a weapon cooling down does nothing).</summary>
     public void FireSelected()
     {
         if (State != PhoneState.Playing || !FireReady) return;
-        foreach (var action in _weapons.Fire(_run.World.Loadout)) _run.Handle(action);
+        foreach (var action in _weapons.Fire(Run.World.Loadout)) Run.Handle(action);
     }
 
-    public string SwitchLabel => _weapons.SwitchLabel(_run.World.Loadout);
-    public string FireLabel => _weapons.FireLabel(_run.World.Loadout);
-    public bool FireReady => _weapons.FireReady(_run.World.Loadout);
+    public string SwitchLabel => _weapons.SwitchLabel(Run.World.Loadout);
+    public string FireLabel => _weapons.FireLabel(Run.World.Loadout);
+    public bool FireReady => _weapons.FireReady(Run.World.Loadout);
 
     /// <summary>The guns' heat, 0..1, for the GUNS button.</summary>
-    public double GunHeat => _run.World.Loadout.Guns.Heat;
+    public double GunHeat => Run.World.Loadout.Guns.Heat;
     /// <summary>The guns overheated and are locked until they cool.</summary>
-    public bool GunsLocked => _run.World.Loadout.Guns.Locked;
+    public bool GunsLocked => Run.World.Loadout.Guns.Locked;
 
-    /// <summary>The result overlay's title, or "" while the mission is not over.</summary>
-    public string ResultTitle => _run.State switch
+    /// <summary>Screen shake in the drawing (the SCREEN SHAKE setting).</summary>
+    public bool Shake
+    {
+        get => _state.ShakeEnabled;
+        set => _state.ShakeEnabled = value;
+    }
+
+    /// <summary>The controls help is showing (until the first gas; in the campaign's first mission and in practice).</summary>
+    public bool ShowHelp => _helpShowing;
+
+    /// <summary>The result overlay's title, or "" while the mission is not over. Stage 1's page only (PhoneFlow builds results).</summary>
+    public string ResultTitle => Run.State switch
     {
         RunState.Completed => "MISSION COMPLETE",
         RunState.GameOver => "GAME OVER",
@@ -224,14 +258,15 @@ public sealed class PhoneSession
     {
         get
         {
-            var w = _run.World;
-            switch (_run.State)
+            var w = Run.World;
+            switch (Run.State)
             {
                 case RunState.Completed:
                 {
                     var lines = new List<string>();
-                    if (_def.Boss is { } boss) lines.Add($"{boss.Name.ToUpperInvariant()} DESTROYED");
-                    var bonus = MissionBonus.For(_def, w.Player.Armor, w.Player.CarsLost > 0);
+                    var def = _game.Mission;
+                    if (def.Boss is { } boss) lines.Add($"{boss.Name.ToUpperInvariant()} DESTROYED");
+                    var bonus = MissionBonus.For(def, w.Player.Armor, w.Player.CarsLost > 0);
                     lines.Add(BonusLine("MISSION BONUS", bonus.Base));
                     lines.Add(BonusLine($"ARMOR LEFT {bonus.ArmorLeft} X 10", bonus.ArmorPoints));
                     lines.Add(BonusLine(bonus.NoCarLost ? "NO CAR LOST" : "A CAR WAS LOST", bonus.CleanPoints));
