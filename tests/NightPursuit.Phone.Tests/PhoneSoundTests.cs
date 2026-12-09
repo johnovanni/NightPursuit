@@ -284,4 +284,30 @@ public class PhoneSoundTests
     [Fact]
     public void Report_ShortBufferThrows() =>
         Assert.Throws<ArgumentException>(() => FrameReport.Write(NewFlow(), new PhoneSound(), default, new double[31]));
+
+    [Fact]
+    public void Report_EachSteadySoundHasItsOwnIndex()
+    {
+        // Distinct values, so two swapped indexes cannot pass (sound.js reads each by its index).
+        var live = new LiveState
+        {
+            EngineOn = true, Speed01 = 0.21, Throttle01 = 0.32, Punctured = true, OffRoad01 = 0.43, Skid01 = 0.54,
+            Siren01 = 0.65, SirenPan = -0.76, Whine01 = 0.87, WhineCloseness01 = 0.98,
+        };
+        var report = new double[FrameReport.Length];
+        FrameReport.WriteLive(live, report);
+        Assert.Equal(1, report[FrameReport.EngineOn]);
+        Assert.Equal(0.21, report[FrameReport.Speed01]);
+        Assert.Equal(0.32, report[FrameReport.Throttle01]);
+        Assert.Equal(1, report[FrameReport.Punctured]);
+        Assert.Equal(0.43, report[FrameReport.OffRoad01]);
+        Assert.Equal(0.54, report[FrameReport.Skid01]);
+        Assert.Equal(0.65, report[FrameReport.Siren01]);
+        Assert.Equal(-0.76, report[FrameReport.SirenPan]);
+        Assert.Equal(0.87, report[FrameReport.Whine01]);
+        Assert.Equal(0.98, report[FrameReport.WhineCloseness01]);
+        // Nothing else is written.
+        var others = Enumerable.Range(0, FrameReport.Length).Except(Enumerable.Range(FrameReport.EngineOn, 10));
+        Assert.All(others, i => Assert.Equal(0, report[i]));
+    }
 }

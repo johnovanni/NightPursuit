@@ -48,7 +48,8 @@ export function updateStats(t, f) {
         `${f.w}x${f.h} @${f.dpr}   GLOW ${f.glow}   SCREEN ${f.awake}\n` +
         `GRAVITY ${signed(m.ax, 2)} ${signed(m.ay, 2)} ${signed(m.az, 2)}   ANGLE ${m.angle}   EVENTS ${m.events}\n` +
         `WHEEL ${signed(tilt[0])}°   PITCH ${signed(tilt[1])}°\n` +
-        `STEER ${signed(tilt[2], 2)}   GAS ${fmt(tilt[3])}   BRAKE ${fmt(tilt[4])}`;
+        `STEER ${signed(tilt[2], 2)}   GAS ${fmt(tilt[3])}   BRAKE ${fmt(tilt[4])}` +
+        (f.sound ? `\n${f.sound}` : '');
 }
 
 /** Forgets the frames so far (window.nightStatsReset()). */

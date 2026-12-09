@@ -18,5 +18,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\content\missions\*.json" Link="content\missions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The phone's sound files (tools/phone/convert-sounds.ps1), checked against SoundCue and content/music. -->
+    <None Include="..\..\src\NightPursuit.Web\wwwroot\sounds\*.m4a" Link="web\sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\NightPursuit.Web\wwwroot\music\*.mp3" Link="web\music\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\content\music\Midnight_At_The_Embassy.mp3;..\..\content\music\Cold_Coffee_Standoff.mp3" Link="content\music\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

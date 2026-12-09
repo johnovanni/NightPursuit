@@ -26,5 +26,8 @@
          copy), bundled into the app's assembly under their file names. -->
     <EmbeddedResource Include="..\..\content\missions\*.json" Link="content\missions\%(Filename)%(Extension)" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The sound (js/sound.js) is in wwwroot/sounds (the effects, converted) and wwwroot/music (theme.mp3 and boss.mp3, copies
+       of two tracks in content/music), both written by tools/phone/convert-sounds.ps1 from the content folder; the phone
+       tests check that they match it. (Linked files are published but not served by the development server, D265.) -->
 
 </Project>

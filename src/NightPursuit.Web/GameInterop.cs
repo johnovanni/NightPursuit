@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+using NightPursuit.Core.Audio;
 using NightPursuit.Core.Missions;
 using NightPursuit.Phone;
 using NightPursuit.Render;
@@ -153,6 +154,15 @@ public static partial class GameInterop
     [JSExport]
     public static void SoundFailed() => Flow.SoundFailed();
 
+    /// <summary>
+    /// The effect files' names without extension, by cue number (<c>(int)SoundCue</c>, as <see cref="Cues"/> sends them):
+    /// sound.js loads <c>sounds/&lt;name&gt;.m4a</c> for each (tools/phone/convert-sounds.ps1 makes them from the WAVs).
+    /// </summary>
+    [JSExport]
+    [return: JSMarshalAs<JSType.Array<JSType.String>>]
+    public static string[] CueFiles() =>
+        [.. Enum.GetValues<SoundCue>().Select(c => Path.GetFileNameWithoutExtension(SoundCues.FileName(c)))];
+
     // --- the briefing's boss portrait -----------------------------------------------------------------------------
 
     static readonly CommandRecorder PortraitRecorder = new();
@@ -291,7 +301,8 @@ public static partial class GameInterop
     /// Development only, never in the published site: jumps the mission being played to an end state so the finale, the
     /// results and the screens after them can be checked in a browser without playing. <paramref name="which"/>: "finale"
     /// (the boss is destroyed on the road; the finale follows on the next frames), "completed", "gameover", "escaped", or
-    /// "skip" (the mission completed at once with full armor). The flow shows the result at the next frame.
+    /// "skip" (the mission completed at once with full armor). The flow shows the result at the next frame. "boss" only
+    /// moves the car to the end of the approach, so the boss appears at the next frame (the sound check's boss music).
     /// </summary>
     [JSExport]
     public static void ForceStateForDiagnostics(string which)
@@ -301,6 +312,9 @@ public static partial class GameInterop
         session.Resume();
         switch (which)
         {
+            case "boss":
+                run.World.Player.Distance += run.Director.DistanceRemaining(run.World);
+                break;
             case "finale":
                 run.World.Player.Distance += run.Director.DistanceRemaining(run.World);
                 run.World.Player.Speed = 40;

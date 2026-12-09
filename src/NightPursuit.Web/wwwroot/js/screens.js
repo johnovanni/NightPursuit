@@ -4,8 +4,8 @@
 
 // Imported with this module's own ?v= (the build's version, from Program.cs), so every module comes from the same build.
 const V = new URL(import.meta.url).search;
-const [{ reading, requestMotion, sim }, { GHOST_CLICK_MS }] = await Promise.all(
-    [import(`./controls.js${V}`), import(`./menus.js${V}`)]);
+const [{ reading, requestMotion, sim }, { GHOST_CLICK_MS }, { unlock }] = await Promise.all(
+    [import(`./controls.js${V}`), import(`./menus.js${V}`), import(`./sound.js${V}`)]);
 
 // PhoneState (C#): the numbers GameInterop.State and the report's State give; -1 with no mission.
 export const S = { None: -1, Playing: 0, Paused: 1, Respawning: 2, Finale: 3, Completed: 4, GameOver: 5, Escaped: 6 };
@@ -96,6 +96,7 @@ export function initScreens(app) {
         if (asking || performance.now() - shownAt < GHOST_CLICK_MS) return;
         asking = true;
         const pending = requestMotion();   // called before anything else is awaited, so Safari counts it as the tap's
+        unlock();                          // sound, where it is on (it too needs the tap)
         if (!sim.on) setNote(MOTION_MESSAGES.waiting, false);
         const answer = await pending;
         asking = false;

@@ -1,3 +1,5 @@
+using NightPursuit.Core.Audio;
+
 namespace NightPursuit.Phone;
 
 /// <summary>
@@ -44,7 +46,13 @@ public static class FrameReport
         into[MusicLevel] = sound.MusicLevel;
         into[MusicGeneration] = sound.MusicGeneration;
         into[CueCount] = sound.Cues.Count;
-        var live = sound.Live;
+        WriteLive(sound.Live, into);
+        into[SteerFullDeg] = TiltSteps.SteerFullDeg(flow.Settings.SteeringStep);
+    }
+
+    /// <summary>The steady sounds' part of the report (sound.js reads each by its index).</summary>
+    internal static void WriteLive(LiveState live, Span<double> into)
+    {
         into[EngineOn] = live.EngineOn ? 1 : 0;
         into[Speed01] = live.Speed01;
         into[Throttle01] = live.Throttle01;
@@ -55,7 +63,6 @@ public static class FrameReport
         into[SirenPan] = live.SirenPan;
         into[Whine01] = live.Whine01;
         into[WhineCloseness01] = live.WhineCloseness01;
-        into[SteerFullDeg] = TiltSteps.SteerFullDeg(flow.Settings.SteeringStep);
     }
 
     /// <summary>The session's part of the report: its state, the tilt, the buttons, the times and the labels' version.</summary>

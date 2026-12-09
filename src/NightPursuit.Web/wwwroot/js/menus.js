@@ -2,6 +2,9 @@
 // #menu. Every word comes from the model; the page decides only where each goes and its color (D248). The hold screen
 // and play are not drawn here (screens.js and the canvas).
 
+// Imported with this module's own ?v= (the build's version, from Program.cs), so every module comes from the same build.
+const { unlock } = await import(`./sound.js${new URL(import.meta.url).search}`);
+
 const el = id => document.getElementById(id);
 
 /**
@@ -38,6 +41,9 @@ function tap(id) {
     if (el('menu').hidden || !shown.onTap) return;
     if (performance.now() - shown.at < GHOST_CLICK_MS) return;
     shown.onTap(id);
+    // SOUND turned on: sound starts from this tap (a browser allows it only from one). After the game has seen the tap, so a
+    // sound that cannot start is said after the toggle's new try (D261).
+    if (id === 'sound') unlock({ toggle: true });
 }
 
 function onKey(e) {

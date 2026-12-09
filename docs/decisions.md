@@ -2362,3 +2362,33 @@ pause samples are drawn with the longest "why it paused" note, and one practice 
 respawn (so the page's RESTART note shows) and the SOUND COULD NOT START notice: the fullest pause menu. Menu text
 is checked against 11 px (§6.2); the controls, the hold screen and the could-not-start page keep stage 1's 12 px.
 *Cost to change:* none (testing only).
+
+**D264. The page's volume law is Windows' mixer, not v/10.** The brief says "gains from volumes 0..10 as `v/10` like
+Windows' mixer", but Windows' mixer (`AudioMixer.Gain`) is 0 at 0, otherwise 3 dB a step with 10 = 1.0 (5 is about
+0.35, not 0.5). sound.js follows the mixer (`volumeGain`), so a setting sounds the same on both. *Cost to change:* one
+line in sound.js.
+
+**D265. How the page plays sound (Task 10).** (1) A tap starts sound only where it is on: the hold screen's tap when
+SOUND is on, and the SOUND toggle when it turns sound on (after the game has seen the tap, so a failure is said after the
+toggle's new try, D261). That tap makes or resumes the AudioContext, sets the iPhone audio session to "ambient", starts
+the effects loading once, and plays each music element for a moment behind a zero gain ("primes" it), because iPhone
+lets an element play without a tap only once a tap has started it; this starts fetching both tracks then. (2) With sound
+off for 0.15 s, or the page hidden, the music is paused and the AudioContext suspended (battery; no engine drone behind
+another app); the next frame with sound on resumes it. (3) "SOUND COULD NOT START" is reported when the AudioContext
+cannot be made or resumed, when no effect file at all could be loaded, or when the sound code throws; one missing file or
+a music track that will not play is only a console warning (once per track; a track that cannot be played at all is
+tried again every 30 s). The game is told at the next frame that is not the hold screen: a failure in the hold screen's
+tap would otherwise put the notice on the screen that is closing, so it shows over the road instead (and on the pause
+menu, D261). (4) The
+cue-to-file table comes from C# (`GameInterop.CueFiles()`, from `SoundCues.FileName`), not a copy in JavaScript. (5)
+Windows' numbers are kept: the 24-voice limit with its quietest-drops rule, the effects' equal-power pan, the siren's own
+linear left/right law, music fades of 2 s to the boss and 1.5 s otherwise, the 0.3 s pause-level ramp, a -1 dB limiter
+(a Web Audio compressor at ratio 20, which adds about 0.6 dB of make-up gain). A new music generation on the same track
+cuts it and fades it in again from the start (Windows cross-fades two copies; the page has one element per track). (6)
+The effects are mono AAC at 96 kb/s in .m4a (the WAVs are mono). The two music tracks are copied by the script into
+wwwroot/music as theme.mp3 and boss.mp3 and committed (the brief's fallback): linked from content/music in the csproj
+they were published, but the development server answered them with an empty page (its manifest looks for linked files
+in wwwroot), so the browser check could not play them. Git stores the copies' bytes only once (the same blobs), and
+`SoundFilesTests` fails if a copy differs from its content/music track. (7) `nightForce('boss')` (DEBUG builds only) moves the
+car to the end of the approach so the boss appears at the next frame, for checking the boss music. *Cost to change:*
+small, in sound.js.

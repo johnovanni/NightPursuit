@@ -1,6 +1,7 @@
 // The phone version of Night Pursuit: the page around the game. The game runs in C# (GameInterop.cs); each animation
 // frame this passes it the time, the tilt and GUNS, replays the drawing it records on the canvas (render.js) and shows the
-// screen its report names: a menu drawn from the screen's model (menus.js), the hold screen (screens.js) or play.
+// screen its report names: a menu drawn from the screen's model (menus.js), the hold screen (screens.js) or play; and plays
+// the sound the game decided (sound.js), when SOUND is on.
 
 // Program.cs imports this module as main.js?v=<the build's version>; the other modules are imported with the same ?v=, so
 // a phone never runs this build's game with a module from its cache of an older build (D238). (Each module imports the
@@ -8,8 +9,8 @@
 const V = new URL(import.meta.url).search;
 const [{ replay }, { motion, reading, sim, touchButton, wireSimKeys }, { initScreens, wireFinaleSkip, RESTART_NOTE, S, SCREEN },
     { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats },
-    { drawInto, initMenus, redrawScreen, renderScreen }] = await Promise.all(
-    ['render', 'controls', 'screens', 'stats', 'menus'].map(name => import(`./${name}.js${V}`)));
+    { drawInto, initMenus, redrawScreen, renderScreen }, { frameSound, initSound, soundState, soundStatsLine, stopSound }] =
+    await Promise.all(['render', 'controls', 'screens', 'stats', 'menus', 'sound'].map(name => import(`./${name}.js${V}`)));
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -60,6 +61,7 @@ async function init() {
     // Asks the browser to keep the saved game and scores (Android Chrome may agree; its answer is not shown).
     try { navigator.storage?.persist?.()?.catch?.(() => { /* not granted */ }); } catch { /* not available */ }
     game.Boot(params.get('mission'), /iPhone|iPod/.test(navigator.userAgent));
+    initSound({ R, cueFiles: game.CueFiles(), onFailed: () => game.SoundFailed(), holdScreen: SCREEN.Hold });
 
     canvas = el('game');
     ctx = canvas.getContext('2d', { alpha: false });
@@ -112,6 +114,7 @@ async function init() {
         };
         window.nightStatsReset = resetStats;
         window.nightStatsSummary = statsSummary;
+        window.nightSound = soundState;
     }
     if (typeof game.ForceStateForDiagnostics === 'function')   // DEBUG builds only
         window.nightForce = which => game.ForceStateForDiagnostics(which);
@@ -448,7 +451,10 @@ function step(t) {
             const [sw, fire] = game.Labels();
             Object.assign(labels, { version: report[R.LabelsVersion], sw, fire });
         }
+        const cues = report[R.CueCount] > 0 ? game.Cues() : null;
         const callsMs = performance.now() - f0;
+        // The sound plays what the game decided (nothing until a tap has unlocked it; it never throws).
+        frameSound(report, cues);
         latest = report;
         if (report[R.Screen] !== screenNow) {
             screenNow = report[R.Screen];
@@ -467,6 +473,7 @@ function step(t) {
                 updateMs, drawMs, replayMs: replayed.ms, interopMs: callsMs - updateMs - drawMs - replayed.ms,
                 frameMs: performance.now() - f0, ops: replayed.ops, numbers: replayed.numbers,
                 w: view.w, h: view.h, dpr: view.dpr, glow: GLOW_NAMES[glow], motion: reading(), tilt, awake: awakeText(),
+                sound: soundStatsLine(),
             });
         }
     } catch (err) {
@@ -477,6 +484,7 @@ function step(t) {
         el('loadingText').textContent = `THE GAME STOPPED: ${err?.message ?? err}`;   // with RELOAD (index.html)
         wake.lock?.release().catch(() => { /* already released */ });   // no more frames to let it go
         wake.lock = null;
+        stopSound();   // no more frames: nothing may go on sounding
     }
 }
 
