@@ -2302,3 +2302,24 @@ briefing), so it is said once. *Cost to change:* small.
 already in the hand). A practice game quit from its briefing has no run, so its result offers TITLE only. The lines are
 Windows' for each result, including MISSION FAILED's "YOU LOSE A SPARE CAR" (Windows says it in practice too).
 `PhoneSession.CanRestart` and `Restart` are practice-only, as `Game.RestartMission` is. *Cost to change:* small.
+
+**D255. Phone sound decisions.** `PhoneSound` runs Core's `SoundDirector` (the run-only entry) only while SOUND is on; with
+it off the cues and steady sounds are empty and silent, but the music choice, level and generation are still worked out
+(the page plays them only when SOUND is on), so turning sound on mid-boss gives the boss track. The flow's menu cues are
+always taken each frame, so none are saved up while sound is off. Menu cues, by tap id the flow handled: BACK, NO, KEEP and
+QUIT give MENU BACK; an initials letter MENU LETTER; every other tap (including the hold tap, RESUME, YES and the settings
+rows) MENU CONFIRM; a tap the flow ignored gives none. Initials' delete button is "back", so it gives MENU BACK. The World
+is read for cues on every screen (so the final wreck sound plays as the result opens); the steady sounds only on the play
+screen. *Cost to change:* small.
+
+**D256. Phone music.** Theme on the hold, play and pause screens and on Settings or the quit check opened from pause; boss
+track from the first `BossAppeared` in the current World; none elsewhere (so a result, even after QUIT from pause, is
+silent). The level is Core's `MusicSlots.PauseLevel` (0.4) on those pause screens, including Settings from pause (the
+brief's rule; Windows keeps Settings at full level so volume changes can be heard: the page may follow that later). The
+generation goes up when the hold screen opens and when a new World starts without one (a practice restart); the first World
+after a hold does not count again, so the theme is not restarted by tapping to start. *Cost to change:* small.
+
+**D257. Frame report 12-31.** `FrameReport.Write(flow, sound, tilt, into)` is added and the session overload kept until the
+web app switches over (Task 9). With no session State is -1 and the tilt, gun and time fields 0. `SteerFullDeg` is
+`TiltSteps.SteerFullDeg(SteeringStep)`. Cues travel as `PhoneSound.CueNumbers()` (cue index, volume, pan per cue).
+`FrameReport.Length` is 32; the web app allocates by `Length`, so it just gets a longer array. *Cost to change:* none.

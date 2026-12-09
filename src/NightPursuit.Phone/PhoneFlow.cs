@@ -1,3 +1,4 @@
+using NightPursuit.Core.Audio;
 using NightPursuit.Core.Common;
 using NightPursuit.Core.Control;
 using NightPursuit.Core.Missions;
@@ -34,6 +35,7 @@ public sealed class PhoneFlow
     int _offlineStatus;
     string? _buildVersion;
     bool _isIPhone;
+    readonly List<SoundCue> _menuCues = new();
 
     /// <param name="missions">The bundled missions.</param>
     /// <param name="storage">Settings, high scores and the saved game.</param>
@@ -182,8 +184,38 @@ public sealed class PhoneFlow
             PhoneScreen.Settings => OnSettings(id),
             _ => false,
         };
-        if (handled) Version++;
+        if (handled)
+        {
+            Version++;
+            _menuCues.Add(MenuCueFor(id));
+        }
     }
+
+    /// <summary>
+    /// The menu sounds of the taps handled since the last call, then forgotten (the sound decisions take them each frame).
+    /// MENU BACK for a way back (BACK, NO, KEEP, QUIT), MENU LETTER for an initials letter, MENU CONFIRM for the rest.
+    /// A tap the flow ignored makes none.
+    /// </summary>
+    public IReadOnlyList<SoundCue> TakeMenuCues()
+    {
+        if (_menuCues.Count == 0) return Array.Empty<SoundCue>();
+        var cues = _menuCues.ToArray();
+        _menuCues.Clear();
+        return cues;
+    }
+
+    static SoundCue MenuCueFor(string id) => id switch
+    {
+        "back" or "no" or "keep" or "quit" => SoundCue.MenuBack,
+        _ when id.StartsWith("letter:", StringComparison.Ordinal) => SoundCue.MenuLetter,
+        _ => SoundCue.MenuConfirm,
+    };
+
+    /// <summary>The pause menu, or Settings or the quit check opened from it: the mission is held and its music turned down.</summary>
+    internal bool PausedBehind =>
+        Current == PhoneScreen.Pause
+        || (Current == PhoneScreen.Settings && _settingsFrom == PhoneScreen.Pause)
+        || (Current == PhoneScreen.QuitCheck && _quitFrom == PhoneScreen.Pause);
 
     bool OnTitle(string id)
     {
