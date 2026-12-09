@@ -1923,7 +1923,8 @@ way on either kind of browser. (A phone calibrated with its picture upside down 
 
 **D216. No fallback to orientation angles.** The design said to use orientation angles where motion events are not
 available. Every current iPhone and Android phone sends motion events, so the page only reads those; a phone without them
-is told that motion is not available, and play does not start. *Cost to change:* small (add a second reader).
+is told that motion is not available, and play does not start. (The same decision as D227, recorded twice; D227 has the
+details.) *Cost to change:* small (add a second reader).
 
 **D217. Phone text measures as WPF does: trailing spaces left out of the width.** `MonoFont.Measure` now gives a width
 without trailing spaces (as `FormattedText.Width`) and keeps them in `WidthIncludingTrailingWhitespace`, so right-aligned and
@@ -2021,7 +2022,8 @@ where motion readings are not available. Every current iPhone and Android phone 
 only `accelerationIncludingGravity`: on the start tap it asks for motion access where the browser has to ask (iPhone
 Safari), then waits up to 1 second for a reading. If none comes, or access is refused, play does not start and the start
 screen says "MOTION IS NOT AVAILABLE" and how to allow it (tap again and allow; on iPhone quit Safari and reopen the page if
-it no longer asks; on Android Chrome's Site settings, Motion sensors; on a computer, `?tilt=sim`). *Cost to change:* small.
+it no longer asks; on Android Chrome's Site settings, Motion sensors; on a computer, `?tilt=sim`). (The same decision as
+D216.) *Cost to change:* small.
 
 **D228. RECENTRE asks you to hold the phone, then tap.** RECENTRE in the pause menu shows the start screen again with
 "HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO RESUME"; the tap takes the new neutral and resumes play. (Calibrating
@@ -2132,7 +2134,8 @@ moves the largest part, C# recording in the interpreter:
 main (or by hand with "Run workflow"). The published `index.html` is in `publish/wwwroot` (checked with a local
 `dotnet publish -c Release -o`), so that folder is uploaded; its `<base href>` is rewritten to `/NightPursuit/` with a
 check that the rewrite happened, and `.nojekyll` is added so `_framework` is served. It needs Settings, Pages, Source:
-GitHub Actions, which the owner turns on. Not run here: the workflow has not executed on GitHub, and PyYAML was not
+GitHub Actions, which the owner turns on, BEFORE pushing the merge to main: otherwise the first deploy fails and needs
+Actions, "Phone version (GitHub Pages)", "Run workflow" once Pages is on. Not run here: the workflow has not executed on GitHub, and PyYAML was not
 available, so its syntax was checked by reading it against Empire's working file.
 *Cost to change:* low.
 
@@ -2141,12 +2144,57 @@ the runtime's `_unsafe_create_view()` now falls back to `slice()` (one copy), as
 review).
 *Cost to change:* none.
 
+### Final fix wave (from the whole-branch review)
+
+**D238. The page's modules carry the build's version in their address.** The .NET files are fingerprinted (a new name
+each build) but `js/*.js` are not, and GitHub Pages lets a phone keep any file for 10 minutes, so just after a deploy a
+phone could run the new game with an old `main.js`. `Program.cs` now imports `js/main.js?v=<version>`, where the version is
+the Web assembly's informational version (`0.1.0+<commit>`: the SDK adds the commit), and each module imports the others
+with its own `?v=` (`await import(...)` at the top of the module, not `import ... from`), so all of them come from the same
+build as the game and there is still one copy of each. Chosen over .NET 10's JS fingerprinting, which needs an import map
+(iPhone Safari 16.4 and later) and the SDK's fingerprinted names on a static host, neither of which could be checked
+here. Not covered: `index.html` and `css/app.css` (a stale one only looks wrong for up to 10 minutes; RELOAD fixes it).
+*Cost to change:* low.
+
+**D239. The screen stays on while the game runs.** Steering is by tilt alone, so no touch resets the phone's idle timer
+and the screen would dim and lock mid-race (30 s with Low Power Mode). The page asks for a screen wake lock
+(`navigator.wakeLock.request('screen')`) on the start tap and holds it while the game runs or the hold screen is up; on
+the pause menu and the result it lets go, so a phone left paused still locks itself. It asks again on any tap that goes
+back to play (RESUME, PLAY AGAIN, the hold screen's tap) and after coming back to the page (the browser drops the lock
+when the page is hidden). Without the API, or when it is refused, nothing is shown: the phone keeps its auto-lock. `?stats`
+shows SCREEN KEPT ON / NOT KEPT ON / REFUSED / NOT SUPPORTED. (iPhone: Safari 16.4 and later have it; in a home-screen app
+it is said to work only from iOS 18.4, not checked.) *Cost to change:* low.
+
+**D240. After being away, play resumes through the hold screen; a stalled motion sensor pauses.** After the page was
+hidden (lock, app switch), RESUME, RESTART and PLAY AGAIN go through the hold screen ("HOLD THE PHONE THE WAY YOU WANT TO
+DRIVE — TAP TO RESUME"), whose tap asks for motion again, waits for a reading and takes a new straight-ahead, as RECENTRE
+does: the motion sensor may not have come back, and the phone is rarely held as before. While playing (not with
+`?tilt=sim`), if no motion reading has arrived for 1 second, play pauses with "NO MOTION READINGS — TAP RESUME." and
+RESUME goes the same way. *Cost to change:* low (the set of reasons in screens.js, the 1 s in main.js).
+
+**D241. A phone held too flat is not taken as the straight-ahead.** `TiltMapper.Calibrate` now also refuses a pose where
+less than 0.3 of gravity lies along the screen's up (`MinUpright`, about 72.5 degrees from upright): there, which way is
+up comes from noise (the inverted-sign check, D215) and the wheel angle breaks down. The hold screen then says "HOLD THE
+PHONE MORE UPRIGHT, THEN TAP." in red and play does not start (`GameInterop.CalibrationTooFlat`). Tests: flat refused (and
+the earlier neutral kept), upright at angles 90 and 270 accepted, 0.35 accepted both sign conventions. *Cost to change:*
+none (the constant).
+
+**D242. Ways out of dead ends.** "COULD NOT START" and "THE GAME STOPPED" now show a RELOAD button (140×48, wired in
+`index.html` so it works even if `main.js` never loaded); a home-screen app has no reload of its own. The "SOMETHING WENT
+WRONG" bar's RELOAD is at least 44×44 and keeps the address's `?stats`. The turn-sideways message adds "IF THE PICTURE
+DOES NOT TURN, SWITCH OFF PORTRAIT ORIENTATION LOCK IN CONTROL CENTER." The layout check also checks the could-not-start
+page with a long message. *Cost to change:* none.
+
+**D243. The Pages workflow tests first.** `pages.yml` runs `dotnet test tests/NightPursuit.Phone.Tests -c Release` before
+publishing, and also runs when `Directory.Build.props` changes. `cancel-in-progress` stays true (a newer push replaces an
+older deploy). *Cost to change:* none.
+
 ## Checks only you can do (phone version)
 
 The phone version was built and tested in a desktop browser only. Nothing below has been tried on a phone.
 
-1. **Real tilt on the iPhone** (Safari, then Add to Home Screen). Which way is gas and which is brake? Does tilting
-   right steer right? Do the dead zones (3 degrees steering, 5 degrees pitch), full lock (30 degrees) and full gas/brake
+1. **Real tilt on the iPhone** (Safari, then Add to Home Screen). Tilting the top edge away should be gas and toward
+   you brake: check it is, holding the phone sideways both ways round. Does turning the phone clockwise steer right? Do the dead zones (3 degrees steering, 5 degrees pitch), full lock (30 degrees) and full gas/brake
    (25 degrees) feel right? Are signs right in both landscape directions? Is the 0.03 s smoothing lag unnoticeable?
 2. **Speed.** Open `https://johnovanni.github.io/NightPursuit/?stats` once and read FPS, FRAME and DRAW while driving.
    Target 60 fps, floor 30. If DRAW is above about 8 ms or FRAME above about 12 ms (D234), the next step is WebAssembly AOT;
@@ -2158,5 +2206,15 @@ The phone version was built and tested in a desktop browser only. Nothing below 
 5. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
 6. **568 x 320 screens:** the readouts can overlap the boss bar (D222). Only matters on a small phone.
 7. **Add to Home Screen:** does it open full screen, and does the orientation lock or rotate sensibly?
-8. **After merging:** once Pages is on, open the link and check it loads (the workflow itself has not run yet).
+8. **After merging:** turn Pages on (Settings, Pages, Source: GitHub Actions) before pushing the merge, then open the
+   link and check it loads (the workflow itself has not run yet). If it was pushed first, run the workflow by hand.
 9. The phone version plays the Proving Ground only; the other missions are for later.
+10. **The screen should stay on while racing** (D239), also with Low Power Mode on, in Safari and from the home screen.
+    `?stats` says SCREEN KEPT ON when the page holds it. Tell us if it dims or locks mid-race.
+11. **A hard turn may rotate the page to portrait** (auto-rotate), which pauses it ("PAUSED WHILE THE PHONE WAS
+    UPRIGHT"). Tell us if that happens while steering.
+12. **GUNS or FIRE near the bottom edge:** holding them close to the home indicator may trigger the swipe-home gesture.
+    Tell us if the game leaves or the app switcher appears.
+13. **Coming back** from locking the phone or another app: the pause menu, then RESUME, should show the hold screen and
+    its tap should resume with a new straight-ahead (D240). Lying the phone nearly flat at the tap should say "HOLD THE
+    PHONE MORE UPRIGHT, THEN TAP." (D241).

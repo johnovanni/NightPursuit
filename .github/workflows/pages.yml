@@ -3,7 +3,8 @@ name: Phone version (GitHub Pages)
 # Publishes the phone version of Night Pursuit (src/NightPursuit.Web, the Proving Ground with tilt controls) to
 # https://johnovanni.github.io/NightPursuit/ whenever the game, the shared renderer, the phone code, the web app
 # or the missions change on main.
-# Requires the repository's Pages source to be "GitHub Actions".
+# Requires the repository's Pages source to be "GitHub Actions": turn that on BEFORE the first push that runs this
+# workflow, or its first deploy fails and needs "Run workflow" once Pages is on.
 
 on:
   push:
@@ -14,6 +15,7 @@ on:
       - 'src/NightPursuit.Phone/**'
       - 'src/NightPursuit.Web/**'
       - 'content/missions/**'
+      - 'Directory.Build.props'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -36,6 +38,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Test the phone code
+        run: dotnet test tests/NightPursuit.Phone.Tests -c Release
 
       - name: Publish
         run: dotnet publish src/NightPursuit.Web -c Release -o publish

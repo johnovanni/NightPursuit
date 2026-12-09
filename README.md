@@ -20,8 +20,8 @@ game is over. Every 25,000 points earns an extra car (up to 5 spare cars).
 ## The shared renderer
 
 The line-art drawing (the road, cars, radar and HUD) lives in `src/NightPursuit.Render`, a library that does not use WPF.
-The Windows game draws through a small WPF adapter and looks exactly as before. The point is a phone-browser version,
-which is coming and will draw the same scenes with the same code.
+The Windows game draws through a small WPF adapter and looks exactly as before. The phone-browser version (below) draws
+the same scenes with the same code.
 
 ## On your phone
 
@@ -30,11 +30,13 @@ A phone-browser version plays the Proving Ground (the practice track) for now, s
 
 On an iPhone: open the link in Safari, tap Share, then Add to Home Screen, and open it from the home screen. Turn the
 phone sideways, tap to start, and allow motion when Safari asks. Hold the phone like a steering wheel in the position
-you want to drive in; to take a new straight-ahead later, pause and tap RECENTRE. Tilt left and right to steer, forward and
-back for gas and brake. There is no sound.
+you want to drive in; to take a new straight-ahead later, pause and tap RECENTRE. Turn the phone like a steering wheel to
+steer; tilt the top edge away from you for gas, toward you for brake. The screen stays on while you race. Locking the
+phone or switching apps pauses the game; RESUME then asks you to hold the phone and tap again. There is no sound.
 
-Add `?stats` to the address to show frames per second and drawing times on screen. `?glow=nohalo` or `?glow=light`
-draws the neon glow lighter, for a slow phone.
+`?stats` (frames per second, drawing times and the motion readings on screen) and `?glow=nohalo` or `?glow=light` (a
+lighter neon glow, for a slow phone) go at the end of the address, typed into Safari's address bar: the home-screen app
+has no address bar. To keep one in the home-screen app, add it to the home screen while the address has it.
 
 ## Releases
 
