@@ -1,16 +1,16 @@
 using System.Windows;
 using System.Windows.Controls;
-using NightPursuit.App.Rendering;
+using NightPursuit.Render;
 
 namespace NightPursuit.App.Screens;
 
-/// <summary>The controls help screen: <see cref="Overlays.HelpLines"/> (the same lines as the intro box, without its "Press gas to start" line), then how to go back.</summary>
+/// <summary>The controls help screen: <see cref="ControlLabels.HelpLines"/> of <see cref="ControlLabels.Windows"/> (the same lines as the intro box, without its "Press gas to start" line), then how to go back.</summary>
 public partial class ControlsScreen : UserControl
 {
     public ControlsScreen()
     {
         InitializeComponent();
-        var lines = Overlays.HelpLines;
+        var lines = ControlLabels.Windows.HelpLines;
         // The last two lines are a blank and "Press gas to start", which belong to the intro box only.
         for (int i = 0; i < lines.Count - 2; i++)
         {

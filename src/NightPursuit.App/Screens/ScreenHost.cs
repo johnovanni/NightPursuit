@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using NightPursuit.App.Rendering;
+using NightPursuit.Render;
 using NightPursuit.Core.Session;
 
 namespace NightPursuit.App.Screens;
@@ -58,7 +59,7 @@ public sealed class ScreenHost : ContentControl
         }
 
         // Solid black where there is no road to show (or it would distract); elsewhere the frozen road shows faintly through.
-        _root.Background = flow.Current is Screen.Title or Screen.Briefing or Screen.EnterInitials or Screen.HighScores ? Neon.Black : Neon.PanelFill;
+        _root.Background = flow.Current is Screen.Title or Screen.Briefing or Screen.EnterInitials or Screen.HighScores ? WpfConvert.ToWpf(Neon.Black) : WpfConvert.ToWpf(Neon.PanelFill);
 
         UIElement view;
         if (flow.Current is Screen.Title or Screen.Pause or Screen.Settings or Screen.QuitConfirm)

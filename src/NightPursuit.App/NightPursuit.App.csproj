@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\NightPursuit.Core\NightPursuit.Core.csproj" />
+    <ProjectReference Include="..\NightPursuit.Render\NightPursuit.Render.csproj" />
     <PackageReference Include="NAudio" Version="3.3.0" />
   </ItemGroup>
   <ItemGroup>

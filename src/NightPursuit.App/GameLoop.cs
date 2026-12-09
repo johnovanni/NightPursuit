@@ -135,21 +135,22 @@ public sealed class GameLoop
         }
 
         var run = _flow.Game?.Run;
-        _view.Run = run;
-        _view.ShowHelp = _flow.ShowIntroHelp && _flow.Current == Screen.Play;
-        _view.ShakeEnabled = _flow.Settings.ScreenShake;
-        _view.TextScale = _flow.Settings.TextScale;
-        _view.Covered = _flow.Current != Screen.Play;
-        _view.SoundOff = !_flow.Settings.SoundOn;
+        var state = _view.State;   // what the next frame is drawn from
+        state.Run = run;
+        state.ShowHelp = _flow.ShowIntroHelp && _flow.Current == Screen.Play;
+        state.ShakeEnabled = _flow.Settings.ScreenShake;
+        state.TextScale = _flow.Settings.TextScale;
+        state.Covered = _flow.Current != Screen.Play;
+        state.SoundOff = !_flow.Settings.SoundOn;
         bool soundUnavailable = _soundBroken || _sound is not { Working: true };
-        _view.NoSound = _flow.Settings.SoundOn && soundUnavailable;
+        state.NoSound = _flow.Settings.SoundOn && soundUnavailable;
         _flow.SoundUnavailable = soundUnavailable;
-        _view.Notice = _flow.Current == Screen.Play ? _flow.Notice : null;
+        state.Notice = _flow.Current == Screen.Play ? _flow.Notice : null;
         if (run is not null)
         {
-            _view.Effects.Absorb(run.World);   // a new world (next mission, restart) clears the old effects
+            state.Effects.Absorb(run.World);   // a new world (next mission, restart) clears the old effects
             // Behind a screen the road is frozen, explosions included.
-            if (_flow.Current == Screen.Play && run.State != RunState.Paused) _view.Effects.Update(seconds);
+            if (_flow.Current == Screen.Play && run.State != RunState.Paused) state.Effects.Update(seconds);
         }
         _host.Show(_flow);
         _view.InvalidateVisual();

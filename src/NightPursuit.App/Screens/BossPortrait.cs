@@ -2,13 +2,19 @@ using System.Windows;
 using System.Windows.Media;
 using NightPursuit.App.Rendering;
 using NightPursuit.Core.Missions;
+using NightPursuit.Render;
+using NightPursuit.Render.Drawing;
+using Point = NightPursuit.Render.Drawing.Point;
+using Rect = NightPursuit.Render.Drawing.Rect;
+using RectangleGeometry = NightPursuit.Render.Drawing.RectangleGeometry;
+using EllipseGeometry = NightPursuit.Render.Drawing.EllipseGeometry;
 
 namespace NightPursuit.App.Screens;
 
 /// <summary>
 /// A boss seen from behind, about 300x180, for the briefing: the same outline tables (<see cref="BossShapes"/>) and the same
 /// line-art pens as the boss in play, in the boss colour. Open outlines with gaps and no line along the base. What shows the
-/// look is the shape (two fins, four fins, a raised cabin), not the colour.
+/// look is the shape (two fins, four fins, a raised cabin), not the colour. It draws through the same WPF adapter as the play view.
 /// </summary>
 public sealed class BossPortrait : FrameworkElement
 {
@@ -46,8 +52,9 @@ public sealed class BossPortrait : FrameworkElement
         }
     }
 
-    protected override void OnRender(DrawingContext dc)
+    protected override void OnRender(System.Windows.Media.DrawingContext drawingContext)
     {
+        var dc = new WpfDrawingContext(drawingContext, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         double cx = PortraitWidth / 2, halfW = HalfWidthM * Scale;
         Point P(double x, double y) => new(cx + x * halfW, Ground - y * Scale);
 
