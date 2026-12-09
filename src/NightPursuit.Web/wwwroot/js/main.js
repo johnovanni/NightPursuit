@@ -1,10 +1,13 @@
 // The phone version of Night Pursuit: the page around the game. The game runs in C# (GameInterop.cs); each animation
 // frame this passes it the time, the tilt and GUNS, and replays the drawing it records on the canvas (render.js).
 
-import { replay } from './render.js';
-import { reading, sim, touchButton, wireSimKeys } from './controls.js';
-import { initScreens, wireFinaleSkip, S } from './screens.js';
-import { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats } from './stats.js';
+// Program.cs imports this module as main.js?v=<the build's version>; the other modules are imported with the same ?v=, so
+// a phone never runs this build's game with a module from its cache of an older build (D238). (Each module imports the
+// others the same way, so there is one copy of each.)
+const V = new URL(import.meta.url).search;
+const [{ replay }, { motion, reading, sim, touchButton, wireSimKeys }, { initScreens, wireFinaleSkip },
+    { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats }] = await Promise.all(
+    ['render', 'controls', 'screens', 'stats'].map(name => import(`./${name}.js${V}`)));
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -67,13 +70,25 @@ async function init() {
     window.visualViewport?.addEventListener('scroll', fit);
     screen.orientation?.addEventListener?.('change', fit);
 
-    // Switching to another app, locking the phone or leaving the page pauses the game.
-    document.addEventListener('visibilitychange', () => { if (document.hidden) pauseFor('hidden'); });
+    // Switching to another app, locking the phone or leaving the page pauses the game (and RESUME then goes through the
+    // hold screen: screens.js). Coming back asks again for the screen to stay on (the browser lets go of it when hidden).
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pauseFor('hidden');
+        else wake.failed = false;
+    });
     window.addEventListener('pagehide', () => pauseFor('hidden'));
+    // A tap is the surest moment to ask for the screen to stay on (a browser may want one): the start tap, and any tap
+    // (RESUME, PLAY AGAIN…) that leaves the game wanting it. Runs after the tapped button's own handler.
+    document.addEventListener('click', e => {
+        if (wantAwake() || (e.target instanceof Element && e.target.closest('#start'))) keepAwake();
+    });
 
     window.nightLayoutCheck = () => layoutCheck({ game, view, controlIds: CONTROL_IDS, refreshLabels });
     if (statsOn) {
-        window.nightBench = (frames, frozen) => bench(frames, step, () => { lastTime = null; }, !!frozen);
+        window.nightBench = (frames, frozen) => {
+            benching = true;
+            try { return bench(frames, step, () => { lastTime = null; }, !!frozen); } finally { benching = false; }
+        };
         window.nightStatsReset = resetStats;
         window.nightStatsSummary = statsSummary;
     }
@@ -88,6 +103,77 @@ function onStarted() {
     started = true;
     game.Resume();
     el('controls').hidden = false;
+}
+
+// ------------------------------------------------------------------ keeping the screen on
+
+// Steering is by tilt alone, so no touch resets the phone's idle timer: without a wake lock the screen dims and locks
+// mid-race (after 30 s with Low Power Mode). The screen is kept on from the start tap for as long as the game runs or the
+// hold screen is up; on the pause menu and the result the phone's own auto-lock applies again (D239). Browsers without
+// the Screen Wake Lock API, or that refuse it, just keep their auto-lock: nothing is shown as an error.
+const wake = { lock: null, pending: false, failed: false, wanted: false };
+
+function wantAwake() {
+    if (document.hidden) return false;
+    if (!started) return screens?.asking ?? false;   // the start tap, while it waits for the motion sensor
+    return el('pauseMenu').hidden && el('result').hidden;
+}
+
+async function keepAwake() {
+    if (!navigator.wakeLock || wake.lock || wake.pending) return;
+    wake.pending = true;
+    try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (failed) { lock.release().catch(() => { /* already released */ }); return; }   // the game stopped meanwhile
+        lock.addEventListener('release', () => { if (wake.lock === lock) wake.lock = null; });   // also when hidden
+        wake.lock = lock;
+        wake.failed = false;
+    } catch {
+        wake.failed = true;   // asked again on the next change of want, tap, or return to the page
+    } finally {
+        wake.pending = false;
+    }
+}
+
+/** Each frame: asks for the wake lock when it is wanted and not held, lets it go when it is not wanted. */
+function syncAwake() {
+    const want = wantAwake();
+    if (want !== wake.wanted) {
+        wake.wanted = want;
+        wake.failed = false;
+    }
+    if (want) {
+        if (!wake.lock && !wake.failed) keepAwake();
+    } else if (wake.lock) {
+        const lock = wake.lock;
+        wake.lock = null;
+        lock.release().catch(() => { /* already released */ });
+    }
+}
+
+const awakeText = () => !navigator.wakeLock ? 'NOT SUPPORTED' : wake.lock ? 'KEPT ON' : wake.failed ? 'REFUSED' : 'NOT KEPT ON';
+
+// ------------------------------------------------------------------ motion readings stopping
+
+// While playing, motion readings arrive about 60 times a second. If none has come for STALL_MS (the browser stopped
+// sending them), play pauses and says so; RESUME then goes through the hold screen, which asks for motion again.
+const STALL_MS = 1000;
+const stall = { events: -1, since: 0 };
+let benching = false;   // nightBench runs frames back to back, with no time for readings to arrive
+
+function checkMotion(live) {
+    if (!live || sim.on || benching) {
+        stall.events = -1;
+        return;
+    }
+    const now = performance.now();
+    if (motion.events !== stall.events) {
+        stall.events = motion.events;
+        stall.since = now;
+    } else if (now - stall.since >= STALL_MS) {
+        stall.events = -1;
+        pauseFor('stalled');
+    }
 }
 
 function pauseFor(reason) {
@@ -245,6 +331,7 @@ function step(t) {
 
         // Behind the start screen and the RECENTRE screen, and while upright, the road stands still.
         const live = started && !screens.holding && !document.body.classList.contains('portrait');
+        checkMotion(live);
         const r = reading();
         const f0 = performance.now();
         const report = game.Frame(live ? seconds : 0, r.ax, r.ay, r.az, r.angle, live && gunsHeld(), view.w, view.h);
@@ -259,12 +346,13 @@ function step(t) {
         refreshButtons(report);
         if (!el('controls').hidden) drawGauge(tilt);
         screens.update(report[R.State]);
+        syncAwake();
         if (statsOn) {
             const updateMs = report[R.UpdateMs], drawMs = report[R.DrawMs];
             updateStats(t, {
                 updateMs, drawMs, replayMs: replayed.ms, interopMs: callsMs - updateMs - drawMs - replayed.ms,
                 frameMs: performance.now() - f0, ops: replayed.ops, numbers: replayed.numbers,
-                w: view.w, h: view.h, dpr: view.dpr, glow: GLOW_NAMES[glow], motion: reading(), tilt,
+                w: view.w, h: view.h, dpr: view.dpr, glow: GLOW_NAMES[glow], motion: reading(), tilt, awake: awakeText(),
             });
         }
     } catch (err) {
@@ -272,7 +360,9 @@ function step(t) {
         console.error(err);
         el('loading').hidden = false;
         el('loading').classList.add('failed');
-        el('loadingText').textContent = `THE GAME STOPPED: ${err?.message ?? err}`;
+        el('loadingText').textContent = `THE GAME STOPPED: ${err?.message ?? err}`;   // with RELOAD (index.html)
+        wake.lock?.release().catch(() => { /* already released */ });   // no more frames to let it go
+        wake.lock = null;
     }
 }
 

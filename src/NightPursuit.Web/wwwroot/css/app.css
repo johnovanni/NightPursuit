@@ -199,7 +199,10 @@ button.ctl.held { background: var(--cyan); color: #000; }
     font-weight: bold;
     line-height: 1.4;
     background: #000;
+    flex-direction: column;
+    gap: 18px;
 }
+#rotate .hint { font-size: 15px; font-weight: normal; color: var(--amber); max-width: 30em; }
 body.portrait #rotate { display: flex; }
 
 #loading {
@@ -217,8 +220,11 @@ body.portrait #rotate { display: flex; }
     color: var(--white);
     background: #000;
 }
-#loading span { font-size: 14px; font-weight: normal; letter-spacing: 0.1em; color: var(--gray); max-width: 80vw; text-align: center; }
+#loading span { font-size: 14px; font-weight: normal; letter-spacing: 0.1em; color: var(--gray); max-width: 80vw; text-align: center; overflow-wrap: anywhere; }
 #loading.failed span { color: var(--red); }
+#loading .reload { display: none; min-width: 140px; min-height: 48px; padding: 0 16px; font-size: 16px; letter-spacing: 0.08em; }
+#loading.failed .reload { display: block; }
+#loading .reload:active { background: var(--cyan); color: #000; }
 
 #blazor-error-ui {
     display: none;
@@ -232,4 +238,12 @@ body.portrait #rotate { display: flex; }
     background: #400;
     color: #fff;
 }
-#blazor-error-ui .reload { color: var(--amber); }
+#blazor-error-ui .reload {
+    display: inline-block;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    line-height: 44px;
+    text-align: center;
+    color: var(--amber);
+}

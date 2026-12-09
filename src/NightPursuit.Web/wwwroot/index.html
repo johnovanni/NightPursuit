@@ -65,11 +65,16 @@
         <div id="stats" hidden></div>
     </div>
 
-    <div id="rotate">TURN YOUR PHONE SIDEWAYS TO PLAY.</div>
-    <div id="loading">NIGHT PURSUIT<span id="loadingText">LOADING…</span></div>
+    <div id="rotate">
+        <div>TURN YOUR PHONE SIDEWAYS TO PLAY.</div>
+        <div class="hint">IF THE PICTURE DOES NOT TURN, SWITCH OFF PORTRAIT ORIENTATION LOCK IN CONTROL CENTER.</div>
+    </div>
+    <!-- "COULD NOT START" and "THE GAME STOPPED" (js/main.js) show RELOAD: a home-screen app has no reload of its own.
+         It is wired here, not in main.js, so it works even when main.js could not be loaded. -->
+    <div id="loading">NIGHT PURSUIT<span id="loadingText">LOADING…</span><button id="reloadButton" class="reload" onclick="location.reload()">RELOAD</button></div>
 
     <div id="blazor-error-ui">
-        SOMETHING WENT WRONG. <a href="" class="reload">RELOAD</a>
+        SOMETHING WENT WRONG. <a href="" class="reload" onclick="location.reload(); return false;">RELOAD</a>
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
 </body>

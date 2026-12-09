@@ -1,6 +1,7 @@
 // For testing, on the phone as well as on a computer: the ?stats readout and the layout check (nightLayoutCheck()).
 
-import { MOTION_MESSAGES } from './screens.js';
+// Imported with this module's own ?v= (the build's version), as main.js does.
+const { MOTION_MESSAGES, PAUSE_NOTES } = await import(`./screens.js${new URL(import.meta.url).search}`);
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -43,7 +44,7 @@ export function updateStats(t, f) {
     el('stats').textContent =
         `FPS ${fmt(shown.fps, 1)}   UPDATE ${fmt(shown.update)} MS   DRAW ${fmt(shown.draw)} MS   REPLAY ${fmt(shown.replay)} MS\n` +
         `INTEROP ${fmt(shown.interop)} MS   FRAME ${fmt(shown.frame)} MS   OPS ${f.ops}   NUMBERS ${f.numbers}\n` +
-        `${f.w}x${f.h} @${f.dpr}   GLOW ${f.glow}\n` +
+        `${f.w}x${f.h} @${f.dpr}   GLOW ${f.glow}   SCREEN ${f.awake}\n` +
         `GRAVITY ${signed(m.ax, 2)} ${signed(m.ay, 2)} ${signed(m.az, 2)}   ANGLE ${m.angle}   EVENTS ${m.events}\n` +
         `WHEEL ${signed(tilt[0])}°   PITCH ${signed(tilt[1])}°\n` +
         `STEER ${signed(tilt[2], 2)}   GAS ${fmt(tilt[3])}   BRAKE ${fmt(tilt[4])}`;
@@ -158,7 +159,7 @@ export function layoutCheck(app) {
             el('startNote').textContent = MOTION_MESSAGES.denied;
         },
         pauseMenu: () => {
-            el('pauseNote').textContent = 'PAUSED WHILE YOU WERE AWAY FROM THE GAME.';
+            el('pauseNote').textContent = Object.values(PAUSE_NOTES).reduce((a, b) => (b.length > a.length ? b : a));
             el('restartNote').textContent = 'RESTART WORKS ONCE THE NEW CAR IS ON THE ROAD.';
         },
         result: () => {
@@ -189,6 +190,27 @@ export function layoutCheck(app) {
         for (const [n, text] of saved) if (n.children.length === 0) n.textContent = text;
         screen.hidden = wasHidden;
     }
+    // The page when the game could not start or stopped: a long message (an address does not break at spaces) and RELOAD.
+    {
+        const loading = el('loading'), text = el('loadingText'), reload = el('reloadButton');
+        const was = { hidden: loading.hidden, failed: loading.classList.contains('failed'), text: text.textContent };
+        loading.hidden = false;
+        loading.classList.add('failed');
+        text.textContent = 'COULD NOT START: Failed to fetch dynamically imported module: ' +
+            'https://johnovanni.github.io/NightPursuit/js/main.js?v=0.1.0%2B0123456789abcdef0123456789abcdef01234567';
+        if (loading.scrollHeight > loading.clientHeight + 0.5 || loading.scrollWidth > loading.clientWidth + 0.5)
+            problems.push(`the could-not-start page does not fit (${loading.scrollWidth}x${loading.scrollHeight} in ${loading.clientWidth}x${loading.clientHeight})`);
+        if (text.scrollWidth > text.clientWidth + 0.5)   // a centred flex item overflows inside its own box
+            problems.push(`the could-not-start message runs past its box (${text.scrollWidth} in ${text.clientWidth})`);
+        const r = reload.getBoundingClientRect();
+        if (r.width < 44 - 0.01 || r.height < 44 - 0.01) problems.push(`RELOAD is ${Math.round(r.width)}x${Math.round(r.height)}, under 44x44`);
+        if (r.left < -0.5 || r.top < -0.5 || r.right > window.innerWidth + 0.5 || r.bottom > window.innerHeight + 0.5) problems.push(`RELOAD ${show(r)} is off screen`);
+        textSizes(loading);
+        text.textContent = was.text;
+        loading.classList.toggle('failed', was.failed);
+        loading.hidden = was.hidden;
+    }
+
     const controlsHidden = el('controls').hidden;
     el('controls').hidden = false;
     textSizes(el('controls'));
