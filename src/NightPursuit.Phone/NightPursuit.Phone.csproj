@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="NightPursuit.Phone.Tests" />
+    <!-- The web app's DEBUG-only diagnostics force the end states through the session's run. -->
+    <InternalsVisibleTo Include="NightPursuit.Web" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NightPursuit.Core\NightPursuit.Core.csproj" />

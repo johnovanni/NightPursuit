@@ -1,0 +1,149 @@
+// For testing, on the phone as well as on a computer: the ?stats readout and the layout check (nightLayoutCheck()).
+
+import { MOTION_MESSAGES } from './screens.js';
+
+const el = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+export const statsOn = params.has('stats');
+
+const fmt = (v, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : '-');
+const signed = (v, digits = 1) => (v >= 0 ? '+' : '') + fmt(v, digits);
+
+// Frames per second and mean times, over half-second windows.
+const win = { start: 0, frames: 0, update: 0, draw: 0, replay: 0 };
+let shown = { fps: 0, update: 0, draw: 0, replay: 0 };
+
+/** Adds a frame to the readout (only with ?stats). */
+export function updateStats(t, f) {
+    if (!statsOn) return;
+    if (win.start === 0) win.start = t;
+    win.frames++;
+    win.update += f.updateMs;
+    win.draw += f.drawMs;
+    win.replay += f.replayMs;
+    if (t - win.start >= 500) {
+        const n = win.frames;
+        shown = { fps: n * 1000 / (t - win.start), update: win.update / n, draw: win.draw / n, replay: win.replay / n };
+        Object.assign(win, { start: t, frames: 0, update: 0, draw: 0, replay: 0 });
+    }
+    const m = f.motion, tilt = f.tilt;
+    el('stats').textContent =
+        `FPS ${fmt(shown.fps, 1)}   UPDATE ${fmt(shown.update)} MS   DRAW ${fmt(shown.draw)} MS   REPLAY ${fmt(shown.replay)} MS\n` +
+        `OPS ${f.ops}   NUMBERS ${f.numbers}   ${f.w}x${f.h} @${f.dpr}   GLOW ${f.glow}\n` +
+        `GRAVITY ${signed(m.ax, 2)} ${signed(m.ay, 2)} ${signed(m.az, 2)}   ANGLE ${m.angle}   EVENTS ${m.events}\n` +
+        `WHEEL ${signed(tilt[0])}°   PITCH ${signed(tilt[1])}°\n` +
+        `STEER ${signed(tilt[2], 2)}   GAS ${fmt(tilt[3])}   BRAKE ${fmt(tilt[4])}`;
+}
+
+export function showStats() {
+    el('stats').hidden = !statsOn;
+}
+
+const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const rectOf = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h });
+const show = r => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+
+/**
+ * The layout check, for the browser's console (window.nightLayoutCheck()). Checks, at the current size: the controls
+ * against each other, the HUD the canvas drew in the latest frame, the visible area and the 44-pixel minimum; that the
+ * longest labels fit their buttons; that each screen (start with its longest message, pause, result) fits without
+ * scrolling; and the text sizes. Returns { size, problems, notes, hudTextPx, smallestTextPx }.
+ * @param {object} app  { game, view, controlIds, refreshLabels() } from main.js
+ */
+export function layoutCheck(app) {
+    const { game, view } = app;
+    const problems = [], notes = [];
+    const w = view.w, h = view.h;
+    const stage = el('stage').getBoundingClientRect();
+
+    // The stage is the visible area: it must sit inside the window.
+    const vw = window.visualViewport?.width ?? window.innerWidth, vh = window.visualViewport?.height ?? window.innerHeight;
+    if (stage.width > vw + 0.5 || stage.height > vh + 0.5) problems.push(`the stage ${show(stage)} is larger than the visible ${Math.round(vw)}x${Math.round(vh)}`);
+    const canvas = el('game').getBoundingClientRect();
+    if (Math.abs(canvas.width - w) > 0.5 || Math.abs(canvas.height - h) > 0.5) problems.push(`the canvas is ${show(canvas)}, not ${w}x${h}`);
+
+    // The controls, in stage (= canvas) coordinates.
+    const controls = app.controlIds.map(id => {
+        const r = el(id).getBoundingClientRect();
+        return { id, r: rectOf(r.left - stage.left, r.top - stage.top, r.width, r.height) };
+    });
+    for (const { id, r } of controls) {
+        if (r.width < 44 - 0.01 || r.height < 44 - 0.01) problems.push(`${id} is ${Math.round(r.width)}x${Math.round(r.height)}, under 44x44`);
+        if (r.left < -0.5 || r.top < -0.5 || r.right > w + 0.5 || r.bottom > h + 0.5) problems.push(`${id} ${show(r)} is off screen`);
+    }
+    for (let i = 0; i < controls.length; i++)
+        for (let j = i + 1; j < controls.length; j++)
+            if (overlap(controls[i].r, controls[j].r)) problems.push(`${controls[i].id} overlaps ${controls[j].id}`);
+
+    // Against the HUD drawn in the latest frame.
+    const hud = game.HudRects(), names = game.HudRectNames();
+    for (let k = 0; k < names.length; k++) {
+        const r = rectOf(hud[4 * k], hud[4 * k + 1], hud[4 * k + 2], hud[4 * k + 3]);
+        for (const c of controls) if (overlap(c.r, r)) problems.push(`${c.id} overlaps the HUD's ${names[k]} ${show(r)}`);
+    }
+    if (names.length === 0) notes.push('no HUD was drawn in the latest frame');
+    else notes.push(`HUD drawn: ${names.join(', ')}`);
+
+    // The longest labels must fit their buttons.
+    const longest = { switchLabel: 'CALTROPS ×3', fireLabel: 'DROP CALTROPS', gunsLabel: 'GUNS LOCKED' };
+    for (const [id, text] of Object.entries(longest)) {
+        const span = el(id), was = span.textContent;
+        span.textContent = text;
+        const button = span.closest('button');
+        if (button.scrollWidth > button.clientWidth + 0.5 || button.scrollHeight > button.clientHeight + 0.5)
+            problems.push(`"${text}" does not fit ${button.id} (${button.scrollWidth}x${button.scrollHeight} in ${button.clientWidth}x${button.clientHeight})`);
+        span.textContent = was;
+    }
+
+    // Each screen must fit without scrolling, with its longest words.
+    const samples = {
+        start: () => {
+            el('startNote').textContent = MOTION_MESSAGES.denied;
+        },
+        pauseMenu: () => {
+            el('pauseNote').textContent = 'PAUSED WHILE YOU WERE AWAY FROM THE GAME.';
+            el('restartNote').textContent = 'RESTART WORKS ONCE THE NEW CAR IS ON THE ROAD.';
+        },
+        result: () => {
+            el('resultTitle').textContent = 'MISSION COMPLETE';
+            el('resultLines').textContent = [
+                'GLASS WASP DESTROYED', 'MISSION BONUS           +5000', 'ARMOR LEFT 100 X 10     +1000',
+                'NO CAR LOST             +2000', 'SCORE 99999'].join('\n');
+        },
+    };
+    let smallest = Infinity;
+    const textSizes = root => {
+        for (const node of root.querySelectorAll('*')) {
+            if (![...node.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim())) continue;
+            const px = parseFloat(getComputedStyle(node).fontSize);
+            smallest = Math.min(smallest, px);
+            if (px < 12 - 0.01) problems.push(`${node.id || node.className || node.tagName} text is ${px} px, under 12`);
+        }
+    };
+    for (const [id, fill] of Object.entries(samples)) {
+        const screen = el(id);
+        const saved = [...screen.querySelectorAll('[id]')].map(n => [n, n.textContent, n.className]);
+        const wasHidden = screen.hidden;
+        screen.hidden = false;
+        fill();
+        if (screen.scrollHeight > screen.clientHeight + 0.5 || screen.scrollWidth > screen.clientWidth + 0.5)
+            problems.push(`the ${id} screen does not fit (${screen.scrollWidth}x${screen.scrollHeight} in ${screen.clientWidth}x${screen.clientHeight})`);
+        textSizes(screen);
+        for (const [n, text] of saved) if (n.children.length === 0) n.textContent = text;
+        screen.hidden = wasHidden;
+    }
+    const controlsHidden = el('controls').hidden;
+    el('controls').hidden = false;
+    textSizes(el('controls'));
+    el('controls').hidden = controlsHidden;
+    app.refreshLabels();
+
+    // The canvas's HUD text: 13 units of HUD text in CSS pixels (D220: 12 wherever the text scale's cap allows).
+    const hudTextPx = game.HudTextPx(w, h);
+    if (hudTextPx < 12 - 0.01) {
+        if (w === 956 && h === 440) problems.push(`HUD text is ${hudTextPx.toFixed(1)} px at 956x440, under 12`);
+        else if (hudTextPx < 11.5 - 0.01) problems.push(`HUD text is ${hudTextPx.toFixed(1)} px, under 11.5`);
+        else notes.push(`HUD text is ${hudTextPx.toFixed(1)} px here (the text scale's cap, D220)`);
+    }
+    return { size: `${w}x${h}`, problems, notes, hudTextPx: Math.round(hudTextPx * 100) / 100, smallestTextPx: smallest };
+}

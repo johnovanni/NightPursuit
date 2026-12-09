@@ -2015,3 +2015,34 @@ parallel tests. It takes about 2 seconds. *Cost to change:* none.
 exist on the phone, so the phone shows its own three lines there instead: "CONTROL  TILT", "TILT AWAY: GAS    TILT BACK:
 BRAKE", "TURN THE PHONE TO STEER" (a new optional `ControlLabels.ControlLines`; Windows leaves it empty and keeps its words).
 They fit beside the mirror at every phone size checked (at 568×320 the lines are drawn a little smaller, as Windows does when they would run into the mirror). *Cost to change:* none (hide the block or change the lines).
+
+**D227. No orientation-angle fallback for steering.** The design (6.4) mentioned reading the phone's orientation angles
+where motion readings are not available. Every current iPhone and Android phone sends motion readings, so the page uses
+only `accelerationIncludingGravity`: on the start tap it asks for motion access where the browser has to ask (iPhone
+Safari), then waits up to 1 second for a reading. If none comes, or access is refused, play does not start and the start
+screen says "MOTION IS NOT AVAILABLE" and how to allow it (tap again and allow; on iPhone quit Safari and reopen the page if
+it no longer asks; on Android Chrome's Site settings, Motion sensors; on a computer, `?tilt=sim`). *Cost to change:* small.
+
+**D228. RECENTRE asks you to hold the phone, then tap.** RECENTRE in the pause menu shows the start screen again with
+"HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO RESUME"; the tap takes the new neutral and resumes play. (Calibrating
+on the RECENTRE tap itself would take whatever pose the thumb reached the button in.) PLAY AGAIN and RESTART keep the
+current neutral. *Cost to change:* none.
+
+**D229. The web page's small calls.** The world's seed is taken from the clock when the page loads (the boss's crash
+varies from visit to visit; Core stays deterministic for a given seed). Behind the start screen, the RECENTRE screen and
+the "turn your phone sideways" message the road stands still. Turning the phone upright, switching apps or locking the
+phone pauses, and the pause menu says why ("PAUSED WHILE YOU WERE AWAY FROM THE GAME", "PAUSED WHILE THE PHONE WAS
+UPRIGHT"); RESTART is greyed out during a respawn with "RESTART WORKS ONCE THE NEW CAR IS ON THE ROAD". A held GUNS is let
+go when the page is hidden and on pointercancel. GUNS shows "GUNS LOCKED" in red when the guns overheat. The tilt gauge
+shows the wheel's turn on a half ring (marks at full lock, 30°) and a gas (green, up) / brake (red, down) bar, without
+words (it is too small for 12-pixel text). Button label sizes come from the button widths (12 to 16 px) so "DROP
+CALTROPS" and "GUNS LOCKED" fit. The canvas is drawn at up to 2 device pixels per CSS pixel; `?glow=nohalo` or
+`?glow=light` turns the glow down for testing on the phone (full by default). *Cost to change:* none each.
+
+**D230. Testing without a phone (`?tilt=sim`).** With `?tilt=sim` the arrow keys turn a simulated phone: each press of
+←/→ turns the wheel 20° (up to 60°), ↑/↓ tilts 20° (up to 40°), C centres; the page makes the gravity reading a phone held
+that way at orientation angle 90 would send, so the real `TiltMapper` path runs, and it is calibrated on the start tap like
+the real thing. Space holds GUNS, S switches, F fires, P pauses. A small "SIM TILT" label shows the angles. A DEBUG-only
+`ForceStateForDiagnostics` export (`nightForce('finale' | 'completed' | 'gameover' | 'escaped')` in the console; not in
+Release builds) jumps to the end states; for it the Phone project lets the Web project see its internals. *Cost to
+change:* none.
