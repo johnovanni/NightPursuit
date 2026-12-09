@@ -14,7 +14,7 @@ public enum CalibrationRefusal { None, Unusable, TooFlat }
 /// </summary>
 public sealed class TiltMapper
 {
-    public const double SteerDeadDeg = 3, SteerFullDeg = 30, PitchDeadDeg = 5, PitchFullDeg = 25, SmoothingSeconds = 0.03;
+    public const double SteerDeadDeg = 3, PitchDeadDeg = 5, SmoothingSeconds = 0.03;
 
     /// <summary>
     /// The least part of gravity along the screen's up (|sy|) a calibration accepts: about 72.5 degrees from upright.
@@ -28,6 +28,21 @@ public sealed class TiltMapper
     bool _inverted;
 
     public bool Calibrated { get; private set; }
+
+    /// <summary>Degrees from neutral that give full steering lock, full gas and full brake (see <see cref="TiltSteps"/>).</summary>
+    public double SteerFull { get; private set; } = TiltSteps.SteerFullDeg(TiltSteps.Default);
+
+    public double GasFull { get; private set; } = TiltSteps.GasFullDeg(TiltSteps.Default);
+
+    public double BrakeFull { get; private set; } = TiltSteps.BrakeFullDeg(TiltSteps.Default);
+
+    /// <summary>Sets the sensitivity steps (1..5, clamped) for steering and for gas and brake. Keeps the calibration.</summary>
+    public void SetSteps(int steering, int pedals)
+    {
+        SteerFull = TiltSteps.SteerFullDeg(steering);
+        GasFull = TiltSteps.GasFullDeg(pedals);
+        BrakeFull = TiltSteps.BrakeFullDeg(pedals);
+    }
 
     public CalibrationRefusal LastRefusal { get; private set; }
 
@@ -68,9 +83,9 @@ public sealed class TiltMapper
             double d = Wrap180(wheel - _wheel0), p = pitch - _pitch0;
             _wheelRel = d;
             _pitchRel = p;
-            _tSteer = Math.Sign(d) * Math.Clamp((Math.Abs(d) - SteerDeadDeg) / (SteerFullDeg - SteerDeadDeg), 0, 1);
-            _tGas = Math.Clamp((p - PitchDeadDeg) / (PitchFullDeg - PitchDeadDeg), 0, 1);
-            _tBrake = Math.Clamp((-p - PitchDeadDeg) / (PitchFullDeg - PitchDeadDeg), 0, 1);
+            _tSteer = Math.Sign(d) * Math.Clamp((Math.Abs(d) - SteerDeadDeg) / (SteerFull - SteerDeadDeg), 0, 1);
+            _tGas = Math.Clamp((p - PitchDeadDeg) / (GasFull - PitchDeadDeg), 0, 1);
+            _tBrake = Math.Clamp((-p - PitchDeadDeg) / (BrakeFull - PitchDeadDeg), 0, 1);
         }
         // A zero-length reading keeps the previous target.
         double k = dt <= 0 ? 0 : 1 - Math.Exp(-dt / SmoothingSeconds);

@@ -182,13 +182,13 @@ public class TiltMapperTests
     }
 
     [Fact]
-    public void TiltedAway15Deg_GasHalf()
+    public void TiltedAway11_5Deg_GasHalf()
     {
         var m = CalibratedAt(90);
-        var r = Settle(m, Pose(90, 0, 15), 90);
+        var r = Settle(m, Pose(90, 0, 11.5), 90);
         Assert.Equal(0.5, r.Gas, 4);
         Assert.Equal(0, r.Brake, 6);
-        Assert.Equal(15, r.PitchDeg, 4);
+        Assert.Equal(11.5, r.PitchDeg, 4);
     }
 
     [Fact]
@@ -203,11 +203,11 @@ public class TiltMapperTests
     [Fact]
     public void NeutralNeedNotBeLevel_PitchIsRelativeToCalibration()
     {
-        // Held with the top edge 20 degrees away at calibration; 15 more away is half gas.
+        // Held with the top edge 20 degrees away at calibration; 11.5 more away is half gas.
         var m = CalibratedAt(90, 0, 20);
-        var r = Settle(m, Pose(90, 0, 35), 90);
+        var r = Settle(m, Pose(90, 0, 31.5), 90);
         Assert.Equal(0.5, r.Gas, 4);
-        Assert.Equal(15, r.PitchDeg, 4);
+        Assert.Equal(11.5, r.PitchDeg, 4);
     }
 
     [Fact]
@@ -226,9 +226,9 @@ public class TiltMapperTests
     public void SameMotion_AtEachScreenAngle_GivesSameSteerAndGas(double angle)
     {
         // Angle 0: portrait-style frame; 90: top of phone points left (up = device (1,0,0) upright);
-        // 270: top points right (up = device (-1,0,0) upright). Same physical turn 20 clockwise + 15 away.
+        // 270: top points right (up = device (-1,0,0) upright). Same physical turn 20 clockwise + 11.5 away.
         var m = CalibratedAt(angle);
-        var r = Settle(m, Pose(angle, 20, 15), angle);
+        var r = Settle(m, Pose(angle, 20, 11.5), angle);
         Assert.Equal((20 - 3) / 27.0, r.Steer, 4);
         Assert.Equal(0.5, r.Gas, 4);
         Assert.Equal(0, r.Brake, 6);
@@ -247,9 +247,9 @@ public class TiltMapperTests
     public void Map_AfterFlippingLandscape_KeepsDirections()
     {
         // Calibrated at 90 (up = (+9.81, 0, 0)), then the phone is flipped to 270 and the same physical pose
-        // (turned 20 clockwise, 15 away) gives device up = (-sin... rotated) — same steer sign and gas.
+        // (turned 20 clockwise, 11.5 away) gives device up = (-sin... rotated) — same steer sign and gas.
         var m = CalibratedAt(90);
-        var r = Settle(m, Pose(270, 20, 15), 270);
+        var r = Settle(m, Pose(270, 20, 11.5), 270);
         Assert.True(r.Steer > 0);
         Assert.Equal((20 - 3) / 27.0, r.Steer, 4);
         Assert.Equal(0.5, r.Gas, 4);
@@ -299,7 +299,7 @@ public class TiltMapperTests
         Assert.Equal(-(20 - 3) / 27.0, r.Steer, 4);
         Assert.Equal(1, r.Brake, 4);
 
-        var v2 = Pose(angle, 0, 25); // top edge away: full gas
+        var v2 = Pose(angle, 0, 18); // top edge away: full gas
         var r2 = Settle(flipped, (-v2.X, -v2.Y, -v2.Z), angle);
         Assert.Equal(1, r2.Gas, 4);
         Assert.Equal(0, r2.Brake, 6);
@@ -315,5 +315,104 @@ public class TiltMapperTests
         var r = m.Map(p.X, p.Y, p.Z, 90, 1.0 / 60);
         Assert.Equal(0, r.Steer, 6);
         Assert.Equal(0, r.Gas, 6);
+    }
+
+    [Fact]
+    public void Steps_Tables()
+    {
+        Assert.Equal(1, TiltSteps.Min);
+        Assert.Equal(5, TiltSteps.Max);
+        Assert.Equal(3, TiltSteps.Default);
+        double[] steer = { 45, 38, 30, 24, 18 }, gas = { 27, 23, 18, 14, 11 }, brake = { 38, 32, 25, 20, 15 };
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.Equal(steer[i], TiltSteps.SteerFullDeg(i + 1));
+            Assert.Equal(gas[i], TiltSteps.GasFullDeg(i + 1));
+            Assert.Equal(brake[i], TiltSteps.BrakeFullDeg(i + 1));
+        }
+        Assert.Equal(45, TiltSteps.SteerFullDeg(0));
+        Assert.Equal(18, TiltSteps.SteerFullDeg(9));
+        Assert.Equal(27, TiltSteps.GasFullDeg(-4));
+        Assert.Equal(15, TiltSteps.BrakeFullDeg(6));
+    }
+
+    [Fact]
+    public void NewMapper_IsAtStep3()
+    {
+        var m = new TiltMapper();
+        Assert.Equal(30, m.SteerFull);
+        Assert.Equal(18, m.GasFull);
+        Assert.Equal(25, m.BrakeFull);
+    }
+
+    [Fact]
+    public void Map_GasFullAt18_ByDefault()
+    {
+        var m = CalibratedAt(90);
+        Assert.Equal(1, Settle(m, Pose(90, 0, 18), 90).Gas, 4);
+        Assert.Equal(0, Settle(m, Pose(90, 0, 5), 90).Gas, 6);
+        Assert.Equal(0.5, Settle(m, Pose(90, 0, 11.5), 90).Gas, 2);
+    }
+
+    [Fact]
+    public void Map_BrakeFullAt25_ByDefault()
+    {
+        var m = CalibratedAt(90);
+        Assert.Equal(1, Settle(m, Pose(90, 0, -25), 90).Brake, 4);
+        Assert.Equal(0.5, Settle(m, Pose(90, 0, -15), 90).Brake, 4);
+        Assert.Equal(0, Settle(m, Pose(90, 0, -5), 90).Brake, 6);
+    }
+
+    [Fact]
+    public void Map_SteerFullAt30_ByDefault()
+    {
+        var m = CalibratedAt(90);
+        Assert.Equal(1, Settle(m, Pose(90, 30, 0), 90).Steer, 4);
+        Assert.Equal(-1, Settle(m, Pose(90, -30, 0), 90).Steer, 4);
+        Assert.Equal(0, Settle(m, Pose(90, 3, 0), 90).Steer, 6);
+    }
+
+    [Theory]
+    [InlineData(1, 90)]
+    [InlineData(1, 270)]
+    [InlineData(5, 90)]
+    [InlineData(5, 270)]
+    public void SetSteps_Each(int step, double angle)
+    {
+        var m = CalibratedAt(angle);
+        m.SetSteps(step, step);
+        Assert.Equal(TiltSteps.SteerFullDeg(step), m.SteerFull);
+        Assert.Equal(TiltSteps.GasFullDeg(step), m.GasFull);
+        Assert.Equal(TiltSteps.BrakeFullDeg(step), m.BrakeFull);
+        double sf = TiltSteps.SteerFullDeg(step), gf = TiltSteps.GasFullDeg(step), bf = TiltSteps.BrakeFullDeg(step);
+        Assert.Equal(1, Settle(m, Pose(angle, sf, 0), angle).Steer, 4);
+        Assert.Equal(-1, Settle(m, Pose(angle, -sf, 0), angle).Steer, 4);
+        Assert.Equal(0, Settle(m, Pose(angle, 2.9, 0), angle).Steer, 6);
+        Assert.Equal(1, Settle(m, Pose(angle, 0, gf), angle).Gas, 4);
+        Assert.Equal(0, Settle(m, Pose(angle, 0, 4.9), angle).Gas, 6);
+        Assert.Equal(1, Settle(m, Pose(angle, 0, -bf), angle).Brake, 4);
+        Assert.Equal(0, Settle(m, Pose(angle, 0, -4.9), angle).Brake, 6);
+    }
+
+    [Fact]
+    public void SetSteps_SteeringAndPedalsAreIndependent()
+    {
+        var m = CalibratedAt(90);
+        m.SetSteps(5, 1);
+        Assert.Equal(18, m.SteerFull);
+        Assert.Equal(27, m.GasFull);
+        Assert.Equal(38, m.BrakeFull);
+    }
+
+    [Fact]
+    public void SetSteps_KeepsCalibration()
+    {
+        var m = CalibratedAt(90, 10, 12);
+        m.SetSteps(5, 5);
+        Assert.True(m.Calibrated);
+        var r = Settle(m, Pose(90, 10, 12), 90);
+        Assert.Equal(0, r.Steer, 6);
+        Assert.Equal(0, r.Gas, 6);
+        Assert.Equal(0, r.Brake, 6);
     }
 }
