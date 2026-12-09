@@ -522,3 +522,60 @@ public class SoundDirectorTests
         Assert.Equal(1.0, play.Volume, 9);
     }
 }
+
+public class SoundDirectorRunEntryTests
+{
+    static MissionDefinition Mission01() =>
+        MissionLoader.LoadFile(Path.Combine(AppContext.BaseDirectory, "content", "missions", "mission-01.json"));
+
+    static ScreenFlow NewFlow()
+    {
+        var feel = new FeelSettings();
+        var settings = new GameSettings();
+        var defs = new[] { Mission01() };
+        return new ScreenFlow(practice => new Game(defs, feel, settings, practice, 5), feel, settings, new HighScoreTable(), new MemoryGameStore());
+    }
+
+    [Fact]
+    public void SoundDirector_RunEntry_SameCuesAsFlowEntry()
+    {
+        var flow = NewFlow();
+        flow.StartGame(false);
+        flow.Handle(new MenuKey(MenuInput.Confirm));
+        Assert.Equal(Screen.Play, flow.Current);
+
+        var viaFlow = new SoundDirector(new MusicSlots(new MusicManifest()));
+        var viaRun = new SoundDirector(new MusicSlots(new MusicManifest()));
+        viaFlow.Update(flow, 0.1);   // the menu cues for getting here are not under test
+        var held = new ControlFrame { Gas = true, Fire = true };
+        int cueFrames = 0, liveFrames = 0;
+        for (int i = 0; i < 20 * 60; i++)
+        {
+            flow.Update(held, 1 / 60.0);
+            var a = viaFlow.Update(flow, 1 / 60.0);
+            var b = viaRun.Update(flow.Game!.Run, true, 1 / 60.0);
+            Assert.Equal(a.Cues, b.Cues);
+            Assert.Equal(a.Live, b.Live);
+            Assert.Equal(default(MusicCue), b.Music);
+            if (a.Cues.Count > 0) cueFrames++;
+            if (a.Live.EngineOn) liveFrames++;
+        }
+        Assert.True(cueFrames > 10, "guns should have sounded");
+        Assert.True(liveFrames > 0);
+    }
+
+    [Fact]
+    public void SoundDirector_RunEntry_OffScreen_LiveIsSilent_AndNullRunIsQuiet()
+    {
+        var flow = NewFlow();
+        flow.StartGame(false);
+        flow.Handle(new MenuKey(MenuInput.Confirm));
+        flow.Update(new ControlFrame { Gas = true }, 1 / 60.0);
+        var d = new SoundDirector(new MusicSlots(new MusicManifest()));
+        Assert.Equal(LiveState.Silent, d.Update(flow.Game!.Run, false, 1 / 60.0).Live);
+        Assert.NotEqual(LiveState.Silent, d.Update(flow.Game!.Run, true, 1 / 60.0).Live);
+        var none = d.Update(null, true, 1 / 60.0);
+        Assert.Empty(none.Cues);
+        Assert.Equal(LiveState.Silent, none.Live);
+    }
+}

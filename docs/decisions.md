@@ -2218,3 +2218,12 @@ The phone version was built and tested in a desktop browser only. Nothing below 
 13. **Coming back** from locking the phone or another app: the pause menu, then RESUME, should show the hold screen and
     its tap should resume with a new straight-ahead (D240). Lying the phone nearly flat at the tap should say "HOLD THE
     PHONE MORE UPRIGHT, THEN TAP." (D241).
+
+## Phone version, stage 2 (2026-12-09)
+
+**D244. BriefingWords: loadout and road return whole lines, traffic and police have both forms.** The brief says each
+method returns the line "including the label and its padding", but its test cases give `Traffic(0)` as "NONE" and
+`Police(null)` as "NONE". So `Traffic(double)` and `Police(PoliceDefinition?)` return the words only (as the old
+`TrafficWords` and `PoliceWords` did), and `TrafficLine(m)` and `PoliceLine(m)` add the "TRAFFIC   " and "POLICE    "
+labels. `Loadout(m)` and `Road(m)` return the whole line. The Windows screen now calls the four line methods and its
+text is unchanged. *Cost to change:* none.

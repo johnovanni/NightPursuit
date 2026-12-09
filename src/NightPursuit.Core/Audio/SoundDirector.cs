@@ -64,7 +64,21 @@ public sealed class SoundDirector(MusicSlots music)
         if (flow.Game?.Run?.World is { } w) Absorb(w);
         Menus(flow);
         var cues = _cues.Count == 0 ? Array.Empty<CuePlay>() : _cues.ToArray();
-        return new SoundFrame(cues, Live(flow), music.Update(flow));
+        return new SoundFrame(cues, Live(flow.Current == Screen.Play ? flow.Game?.Run : null, true), music.Update(flow));
+    }
+
+    /// <summary>
+    /// The entry for a caller without a <see cref="ScreenFlow"/> (the phone): the cues the World raises for
+    /// <paramref name="run"/> and, when <paramref name="onScreen"/> and the run is playing, the steady sounds. No menu cues
+    /// and no music (<see cref="SoundFrame.Music"/> is the default cue).
+    /// </summary>
+    public SoundFrame Update(MissionRun? run, bool onScreen, double realSeconds)
+    {
+        if (realSeconds > 0) _now += realSeconds;
+        _cues.Clear();
+        if (run?.World is { } w) Absorb(w);
+        var cues = _cues.Count == 0 ? Array.Empty<CuePlay>() : _cues.ToArray();
+        return new SoundFrame(cues, Live(run, onScreen), default);
     }
 
     // ---- the World's events and guns ----
@@ -255,9 +269,9 @@ public sealed class SoundDirector(MusicSlots music)
 
     // ---- steady sounds ----
 
-    static LiveState Live(ScreenFlow flow)
+    static LiveState Live(MissionRun? run, bool onScreen)
     {
-        if (flow.Current != Screen.Play || flow.Game?.Run is not { } run
+        if (!onScreen || run is null
             || run.State is not (RunState.Playing or RunState.Respawning or RunState.Finale)) return LiveState.Silent;
         var w = run.World;
         var p = w.Player;
