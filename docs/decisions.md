@@ -2126,3 +2126,37 @@ moves the largest part, C# recording in the interpreter:
 - The start screen, the pause menu and the result ignore taps for 400 ms after they appear: iPhone Safari sends a tap's
   click when the finger lifts, so the tap that skipped the finale could land on PLAY AGAIN.
 *Cost to change:* none each.
+
+**D236. Publishing: GitHub Pages from main, same way as Empire.** `.github/workflows/pages.yml` publishes
+`src/NightPursuit.Web` with .NET 10 whenever Core, Render, Phone, Web, `content/missions/` or the workflow itself change on
+main (or by hand with "Run workflow"). The published `index.html` is in `publish/wwwroot` (checked with a local
+`dotnet publish -c Release -o`), so that folder is uploaded; its `<base href>` is rewritten to `/NightPursuit/` with a
+check that the rewrite happened, and `.nojekyll` is added so `_framework` is served. It needs Settings, Pages, Source:
+GitHub Actions, which the owner turns on. Not run here: the workflow has not executed on GitHub, and PyYAML was not
+available, so its syntax was checked by reading it against Empire's working file.
+*Cost to change:* low.
+
+**D237. The frame view falls back when it throws, not only when it is missing.** In `replayFrame` (main.js), a throw from
+the runtime's `_unsafe_create_view()` now falls back to `slice()` (one copy), as a missing method already did (Task 10's
+review).
+*Cost to change:* none.
+
+## Checks only you can do (phone version)
+
+The phone version was built and tested in a desktop browser only. Nothing below has been tried on a phone.
+
+1. **Real tilt on the iPhone** (Safari, then Add to Home Screen). Which way is gas and which is brake? Does tilting
+   right steer right? Do the dead zones (3 degrees steering, 5 degrees pitch), full lock (30 degrees) and full gas/brake
+   (25 degrees) feel right? Are signs right in both landscape directions? Is the 0.03 s smoothing lag unnoticeable?
+2. **Speed.** Open `https://johnovanni.github.io/NightPursuit/?stats` once and read FPS, FRAME and DRAW while driving.
+   Target 60 fps, floor 30. If DRAW is above about 8 ms or FRAME above about 12 ms (D234), the next step is WebAssembly AOT;
+   that needs `dotnet workload install wasm-tools`, which needs your OK. Try `?glow=light` and `?glow=nohalo` too.
+3. **Safari's motion permission prompt:** does it appear on the start tap, and does Allow work? What shows if you tap
+   Don't Allow (the page should say motion is not available and not start)?
+4. **Multi-touch:** steering by tilt while another finger uses the buttons or weapons; do taps get lost, and does a
+   quick second tap zoom the page (it should not, D235)?
+5. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
+6. **568 x 320 screens:** the readouts can overlap the boss bar (D222). Only matters on a small phone.
+7. **Add to Home Screen:** does it open full screen, and does the orientation lock or rotate sensibly?
+8. **After merging:** once Pages is on, open the link and check it loads (the workflow itself has not run yet).
+9. The phone version plays the Proving Ground only; the other missions are for later.

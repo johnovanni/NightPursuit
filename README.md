@@ -23,6 +23,19 @@ The line-art drawing (the road, cars, radar and HUD) lives in `src/NightPursuit.
 The Windows game draws through a small WPF adapter and looks exactly as before. The point is a phone-browser version,
 which is coming and will draw the same scenes with the same code.
 
+## On your phone
+
+A phone-browser version plays the Proving Ground (the practice track) for now, steering by tilting the phone:
+<https://johnovanni.github.io/NightPursuit/> (it is live once GitHub Pages is turned on for this repository).
+
+On an iPhone: open the link in Safari, tap Share, then Add to Home Screen, and open it from the home screen. Turn the
+phone sideways, tap to start, and allow motion when Safari asks. Hold the phone like a steering wheel in the position
+you want to drive in; to take a new straight-ahead later, pause and tap RECENTRE. Tilt left and right to steer, forward and
+back for gas and brake. There is no sound.
+
+Add `?stats` to the address to show frames per second and drawing times on screen. `?glow=nohalo` or `?glow=light`
+draws the neon glow lighter, for a slow phone.
+
 ## Releases
 
 Push a version tag (for example `v0.1.0`) and `.github/workflows/release.yml` tests and publishes the game,
