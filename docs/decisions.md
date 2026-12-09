@@ -2392,3 +2392,45 @@ in wwwroot), so the browser check could not play them. Git stores the copies' by
 `SoundFilesTests` fails if a copy differs from its content/music track. (7) `nightForce('boss')` (DEBUG builds only) moves the
 car to the end of the approach so the boss appears at the next frame, for checking the boss music. *Cost to change:*
 small, in sound.js.
+
+**D266. The home-screen icons (Task 11).** `tools/phone/make-icons.ps1` scales the .ico's 256x256 image (found by its
+size) with Lanczos. The 512 one was compared with the 256 at the same size on screen: the neon lines are as soft as in the
+256 (the icon's own glow), not blurrier, so 512 stays the largest manifest icon (§6.7's fallback to 256 was not needed).
+The 180 apple-touch-icon is flattened onto black (iPhone fills see-through pixels with black and rounds the corners
+itself); the 192 and 512 keep the icon's own see-through rounded corners. The manifest lists all three (the brief's "the
+three icons"); index.html also links the 192 as the page icon, so no browser asks for a missing favicon.ico. *Cost to
+change:* one line each in the script.
+
+**D267. How the page runs the service worker (Task 11).** (1) js/main.js registers it as the last step of starting the
+game (the brief's "after Blazor starts"), not from a script in index.html, because main.js is where the game is told
+the results; so the first visit's download of the whole app never delays the game's start. (2) `updateViaCache: 'none'`:
+the update check also skips the browser's copy of service-worker-assets.js, so a new worker never installs with the file
+list of the build before it (GitHub Pages lets a browser keep a file for 10 minutes). (3) READY TO PLAY OFFLINE needs an
+active worker and this app's cache (`nightpursuit-offline-<version>`); the development server's worker caches nothing,
+so there the title has no offline line (status 2) instead of a false READY. A very first install that fails (a file
+could not be fetched) is also status 2 for that visit; the browser tries again at the next. (4) UPDATE shows only for a
+worker that waits behind a running one: the very first install also passes "installed" on its way to active, which
+first showed UPDATE by mistake (found in the development check, fixed). (5) UPDATE shows "UPDATING…" over the page,
+posts "skip-waiting" and reloads on `controllerchange`, or when the new worker is active (a page opened with a forced
+reload is not controlled and gets no `controllerchange`), or if it is thrown away; it does nothing unless the report's
+screen is the title. If another window of the game swapped the new build in first, UPDATE just reloads. (6) The worker
+answers the music's range requests (`<audio>` asks for "bytes=0-1" first) with 206 and the part, cut from the cached
+file: Safari will not play media from a worker that answers them with the whole file. (7) Page loads at any address in
+the app that is not one of its files (`./?tilt=sim`, `./?mission=…`) get the cached index.html. *Cost to change:* small,
+in main.js and service-worker.published.js.
+
+**D268. What the offline cache holds (Task 11).** Publishing writes .br and .gz copies of the text, .wasm and .dat files
+(120 copies, 6.99 MB) but none of the .mp3, .m4a or .png files, and service-worker-assets.js lists none of the copies:
+it lists 95 files, which the worker caches once each (the worker also skips any .br/.gz should a later SDK list them).
+Cached: 13.1 MB of files (13,096,027 bytes; the browser reports 13.3 MB): the .NET files (48 in _framework, 10.0 MB, including all three
+ICU files, 2.6 MB, of which the browser uses one), the music (2.35 MB), the 32 effects (0.38 MB), the page, css, js, icons
+and manifest. The published folder is 20.1 MB with the copies. Turning on `InvariantGlobalization` would drop the ICU
+files (the game formats with the invariant culture already) but changes the runtime, so it is left for the owner.
+*Cost to change:* one project property.
+
+**D269. The service worker was checked in a separate headless Edge, not the built-in browser.** The built-in browser
+refuses to register any service worker ("An unknown error occurred when fetching the script": the request never reaches
+the server), so Task 11's browser checks ran in Microsoft Edge started headless with a throwaway profile in the session's
+scratch folder (driven by its debugging port; nothing in the owner's browsers was touched), against the published folder
+with the workflow's sed applied, served under /NightPursuit/ by a local static server. The profile was deleted afterwards.
+*Cost if wrong:* none for the app; a later check can use the same way.

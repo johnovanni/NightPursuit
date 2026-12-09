@@ -13,6 +13,11 @@
     <meta name="apple-mobile-web-app-title" content="Night Pursuit" />
     <title>Night Pursuit</title>
     <base href="/" />
+    <!-- The home-screen icon and the installed app (§6.7): the Windows game's icon (tools/phone/make-icons.ps1). The
+         service worker (offline play and updates) is registered by js/main.js once the game has started. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="stylesheet" href="css/app.css" />
 </head>
 

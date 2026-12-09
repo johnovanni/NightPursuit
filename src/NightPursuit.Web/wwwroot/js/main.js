@@ -121,6 +121,9 @@ async function init() {
 
     el('loading').hidden = true;
     requestAnimationFrame(frame);
+    // Once the game runs, so the service worker's first download never delays the start. A failure here only means no
+    // offline play: the game goes on.
+    initOffline().catch(err => console.warn('Offline play: could not be set up.', err));
 }
 
 // ------------------------------------------------------------------ the menus
@@ -145,15 +148,18 @@ function showMenu() {
 
 /**
  * A menu button. RECENTER and UPDATE are the page's (D249): RECENTER shows the hold screen, whose tap calibrates and
- * resumes; UPDATE swaps in a new version (Task 11 wires it; until then there is never one to offer). Every other id goes
- * to the flow. A return to play after a pause that needs a new straight-ahead goes through the hold screen.
+ * resumes; UPDATE (on the title only) swaps in the new version and reloads. Every other id goes to the flow. A return to
+ * play after a pause that needs a new straight-ahead goes through the hold screen.
  */
 function onMenuTap(id) {
     if (id === 'recenter') {
         screens.recenter();
         return;
     }
-    if (id === 'update') return;
+    if (id === 'update') {
+        applyUpdate();
+        return;
+    }
     game.Tap(id);
     syncMenu();
     if (screens.mustRecenter && menu.model?.screen === 'play') screens.recenter();   // RESUME, RESTART, PLAY AGAIN
@@ -203,6 +209,101 @@ export function storageAvailable() {
     } catch (err) {
         return err?.name === 'QuotaExceededError' && store.length > 0;
     }
+}
+
+// ------------------------------------------------------------------ offline play and updates (§6.7)
+
+// The service worker (service-worker.published.js) caches the whole app on the first full visit, so later visits start
+// with no signal; the title says "GETTING READY FOR OFFLINE PLAY…" until it has, then "READY TO PLAY OFFLINE". A newer
+// build is downloaded in the background into a worker that waits; the title then offers UPDATE, and the new build is
+// swapped in only from the title (never during a game), or by the browser at the next fresh start of the app.
+const OFFLINE_CACHE_PREFIX = 'nightpursuit-offline-';   // CACHE_PREFIX in service-worker.published.js
+const offline = { reg: null, updating: false };
+
+async function initOffline() {
+    const sw = navigator.serviceWorker;
+    if (!sw || typeof caches === 'undefined') {   // no service workers here (an old browser, or not https)
+        game.SetOffline(2);
+        return;
+    }
+    let reg;
+    try {
+        // updateViaCache 'none': the update check also skips the browser's copy of service-worker-assets.js, so a new
+        // worker never starts with the list of the build before it.
+        reg = await sw.register(new URL('service-worker.js', document.baseURI).href,
+            { scope: new URL('./', document.baseURI).href, updateViaCache: 'none' });
+    } catch (err) {
+        console.warn('Offline play: the service worker could not be registered.', err);
+        game.SetOffline(2);
+        return;
+    }
+    offline.reg = reg;
+    reg.addEventListener('updatefound', () => watchInstalling(reg));
+    if (reg.installing) watchInstalling(reg);
+    showUpdateReady();
+    sw.addEventListener('controllerchange', () => {
+        if (!offline.updating) showUpdateReady();   // another window of the game swapped the new build in
+    });
+    // Look for a newer build now and at each return to the page.
+    checkForUpdate();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+
+    await sw.ready;   // an active worker: its install (the whole app in its cache) has finished
+    // The development server's worker caches nothing (service-worker.js), so there is nothing to say there.
+    let cached = false;
+    try { cached = (await caches.keys()).some(name => name.startsWith(OFFLINE_CACHE_PREFIX)); } catch { /* storage refused */ }
+    game.SetOffline(cached ? 1 : 2);
+}
+
+/** A worker being installed: a new build once it waits; if the very first install fails, offline play is not available
+ *  this visit (the browser tries again at the next). */
+function watchInstalling(reg) {
+    const worker = reg.installing;
+    if (!worker) return;
+    worker.addEventListener('statechange', () => {
+        showUpdateReady();
+        if (worker.state === 'redundant' && !reg.active) game.SetOffline(2);
+    });
+}
+
+/** A new build waits behind the running one. (The very first install also passes "installed", with no worker running
+ *  yet, on its way to active: that is not an update.) */
+function showUpdateReady() {
+    const reg = offline.reg;
+    game.SetUpdateReady(!!(reg?.waiting && reg.active));
+}
+
+function checkForUpdate() {
+    if (!offline.reg || offline.updating || navigator.onLine === false) return;
+    offline.reg.update().catch(() => { /* offline or the server did not answer: the next check tries again */ });
+}
+
+/** The title's UPDATE: the waiting worker takes over, and the page reloads into the new build. */
+function applyUpdate() {
+    if (screenNow !== SCREEN.Title || menu.model?.screen !== 'title' || offline.updating) return;   // never during a game
+    const reg = offline.reg, sw = navigator.serviceWorker;
+    const waiting = reg?.waiting;
+    if (!waiting) {
+        // Already swapped in by another window of the game: this page still runs the old build.
+        if (reg?.active && reg.active !== sw.controller) location.reload();
+        else showUpdateReady();
+        return;
+    }
+    offline.updating = true;
+    el('loadingText').textContent = 'UPDATING…';
+    el('loading').hidden = false;
+    let reloading = false;
+    const reload = () => {
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+    };
+    // controllerchange comes when this page is controlled by the new worker; a page the old one did not control (after a
+    // forced reload) only sees the new worker become active. Should the new worker be thrown away instead, the reload
+    // starts whichever build the browser has (nothing is lost on the title: the game is saved).
+    sw.addEventListener('controllerchange', reload);
+    waiting.addEventListener('statechange', () => { if (waiting.state === 'activated' || waiting.state === 'redundant') reload(); });
+    waiting.postMessage('skip-waiting');
 }
 
 // ------------------------------------------------------------------ keeping the screen on
