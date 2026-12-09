@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
 
   <!--
-    The phone version: the Proving Ground in a phone's web browser. Blazor is used only to load .NET in the browser
+    The phone version: the whole game in a phone's web browser. Blazor is used only to load .NET in the browser
     (there are no Razor pages); the page (wwwroot/js) talks to the game through [JSExport] interop (GameInterop.cs),
     replays each frame's recorded drawing on a canvas and turns tilt and touches into controls.
   -->
@@ -10,7 +10,15 @@
     <RootNamespace>NightPursuit.Web</RootNamespace>
     <!-- Required by the JSImport/JSExport source generator. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Offline play (§6.7): publishing lists every file of the app, with its hash, in service-worker-assets.js, which the
+         published service worker caches. -->
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Development: a service worker that does nothing. Published: the one that caches the app and offers updates. -->
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
@@ -22,8 +30,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The mission is read from the repository's content folder (one copy), bundled into the app's assembly. -->
-    <EmbeddedResource Include="..\..\content\missions\proving-ground.json" Link="content\missions\proving-ground.json" LogicalName="proving-ground.json" />
+    <!-- The missions (the campaign's six and the two practice ones) are read from the repository's content folder (one
+         copy), bundled into the app's assembly under their file names. -->
+    <EmbeddedResource Include="..\..\content\missions\*.json" Link="content\missions\%(Filename)%(Extension)" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The sound (js/sound.js) is in wwwroot/sounds (the effects, converted) and wwwroot/music (theme.mp3 and boss.mp3, copies
+       of two tracks in content/music), both written by tools/phone/convert-sounds.ps1 from the content folder; the phone
+       tests check that they match it. (Linked files are published but not served by the development server, D265.) -->
 
 </Project>

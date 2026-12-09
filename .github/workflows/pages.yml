@@ -1,8 +1,9 @@
 name: Phone version (GitHub Pages)
 
-# Publishes the phone version of Night Pursuit (src/NightPursuit.Web, the Proving Ground with tilt controls) to
-# https://johnovanni.github.io/NightPursuit/ whenever the game, the shared renderer, the phone code, the web app
-# or the missions change on main.
+# Publishes the phone version of Night Pursuit (src/NightPursuit.Web, the campaign with tilt controls) to
+# https://johnovanni.github.io/NightPursuit/ whenever the game, the shared renderer, the phone code, the web app,
+# the missions, the sounds or the music change on main. (The phone plays copies of the sounds and two music tracks, in
+# the web app's wwwroot, written from content by tools/phone/convert-sounds.ps1.)
 # Requires the repository's Pages source to be "GitHub Actions": turn that on BEFORE the first push that runs this
 # workflow, or its first deploy fails and needs "Run workflow" once Pages is on.
 
@@ -15,6 +16,8 @@ on:
       - 'src/NightPursuit.Phone/**'
       - 'src/NightPursuit.Web/**'
       - 'content/missions/**'
+      - 'content/sounds/**'
+      - 'content/music/**'
       - 'Directory.Build.props'
       - '.github/workflows/pages.yml'
   workflow_dispatch:

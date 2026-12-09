@@ -28,6 +28,20 @@ public sealed class Game
         Finales = finales ?? new FinalePicker(new SeededRng(seed));
     }
 
+    /// <summary>A campaign game at the Briefing for <paramref name="missionIndex"/>, carrying a saved score and spare cars.</summary>
+    public static Game ContinueAt(IReadOnlyList<MissionDefinition> missions, FeelSettings feel, GameSettings settings,
+        int missionIndex, int score, int spareCars, int seed = 1, FinalePicker? finales = null)
+    {
+        var g = new Game(missions, feel, settings, practice: false, seed, finales);
+        if (missionIndex < 0 || missionIndex >= missions.Count) throw new ArgumentOutOfRangeException(nameof(missionIndex));
+        if (score < 0) throw new ArgumentOutOfRangeException(nameof(score));
+        if (spareCars < 0 || spareCars > 99) throw new ArgumentOutOfRangeException(nameof(spareCars));
+        g.MissionIndex = missionIndex;
+        g._score = score;
+        g._spareCars = spareCars;
+        return g;
+    }
+
     /// <summary>Picks every boss crash in this game, so no two in a row are alike, restarts included.</summary>
     public FinalePicker Finales { get; }
 

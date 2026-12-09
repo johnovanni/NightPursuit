@@ -300,4 +300,62 @@ public sealed class GameStoreTests : IDisposable
         Assert.False(r.Ok); Assert.StartsWith("COULD NOT SAVE SETTINGS", r.Problem);
         Assert.StartsWith("COULD NOT SAVE HIGH SCORES", m.SaveHighScores(new HighScoreTable()).Problem);
     }
+
+    [Fact]
+    public void GameStoreJson_RoundTrip_MatchesFileGameStore()
+    {
+        var store = new FileGameStore(_dir);
+        var settings = new GameSettings
+        {
+            SchemeIndex = 1, LighterSteering = false, ScreenShake = false, TextSize = TextSize.Large,
+            SoundOn = false, MusicVolume = 3, EffectsVolume = 9, LastInitials = "JXA",
+        };
+        var table = new HighScoreTable();
+        table.Add(new HighScoreEntry("ABC", 5000, 3, false));
+        table.Add(new HighScoreEntry("XYZ", 9000, 6, true));
+        Assert.True(store.SaveSettings(settings).Ok);
+        Assert.True(store.SaveHighScores(table).Ok);
+
+        var settingsText = File.ReadAllText(P("settings.json"));
+        var scoresText = File.ReadAllText(P("highscores.json"));
+
+        using (var doc = JsonDocument.Parse(settingsText))
+        {
+            var read = new GameSettings();
+            GameStoreJson.ReadSettings(doc.RootElement, read);
+            Assert.Equal(1, read.SchemeIndex);
+            Assert.False(read.LighterSteering); Assert.False(read.ScreenShake); Assert.False(read.SoundOn);
+            Assert.Equal(TextSize.Large, read.TextSize);
+            Assert.Equal(3, read.MusicVolume); Assert.Equal(9, read.EffectsVolume);
+            Assert.Equal("JXA", read.LastInitials);
+        }
+        using (var doc = JsonDocument.Parse(scoresText))
+        {
+            var read = GameStoreJson.ReadHighScores(doc.RootElement);
+            Assert.Equal(table.Entries, read.Entries);
+        }
+
+        string Render(Action<Utf8JsonWriter> body)
+        {
+            using var ms = new MemoryStream();
+            using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true })) { body(w); }
+            return System.Text.Encoding.UTF8.GetString(ms.ToArray());
+        }
+        Assert.Equal(settingsText, Render(w =>
+        {
+            w.WriteStartObject(); w.WriteNumber("version", 1);
+            GameStoreJson.WriteSettingsFields(w, settings);
+            w.WriteEndObject();
+        }));
+        Assert.Equal(scoresText, Render(w => GameStoreJson.WriteHighScores(w, table)));
+    }
+
+    [Fact]
+    public void GameStoreJson_RejectsBadRoots()
+    {
+        using var arr = JsonDocument.Parse("[]");
+        Assert.Throws<JsonException>(() => GameStoreJson.ReadSettings(arr.RootElement, new GameSettings()));
+        using var none = JsonDocument.Parse("{}");
+        Assert.Throws<JsonException>(() => GameStoreJson.ReadHighScores(none.RootElement));
+    }
 }

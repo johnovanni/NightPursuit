@@ -1,7 +1,7 @@
 {
   "id": "mission-02",
-  "title": "Harbour Lights",
-  "briefing": "The syndicate moves its cargo through the old harbour after midnight. Their gunners ride along now and shoot back through the rear glass. Break the convoy's guard and bring down the Iron Gull before it reaches the docks.",
+  "title": "Harbor Lights",
+  "briefing": "The syndicate moves its cargo through the old harbor after midnight. Their gunners ride along now and shoot back through the rear glass. Break the convoy's guard and bring down the Iron Gull before it reaches the docks.",
   "road": {
     "seed": 12,
     "minRadius": 220,

@@ -1,6 +1,7 @@
 using NightPursuit.Core.Control;
 using NightPursuit.Core.Hazards;
 using NightPursuit.Core.Missions;
+using NightPursuit.Core.Session;
 using NightPursuit.Core.Simulation;
 using NightPursuit.Core.Vehicles;
 using NightPursuit.Render;
@@ -45,8 +46,6 @@ public class PhoneSessionTests
         Assert.True(s.FireReady);
         Assert.Equal(0, s.GunHeat);
         Assert.False(s.GunsLocked);
-        Assert.Equal("", s.ResultTitle);
-        Assert.Empty(s.ResultLines);
     }
 
     [Fact]
@@ -277,13 +276,17 @@ public class PhoneSessionTests
     }
 
     [Fact]
-    public void FrameReport_HasTheFramesNumbers()
+    public void FrameReport_HasTheSessionsNumbers()
     {
-        var s = NewSession();
+        var f = PhoneFlowTests.NewFlow(practice: "proving-ground");
+        PhoneFlowTests.ToPlay(f);
+        var s = f.Session!;
+        var sound = new PhoneSound();
         var tilt = new TiltReading(0.5, 0.25, 0, 12, 8);
-        s.Frame(Frame60, tilt, false, W, H);
+        f.Frame(Frame60, tilt, false, W, H);
+        sound.Update(f, Frame60);
         var report = new double[FrameReport.Length];
-        FrameReport.Write(s, tilt, report);
+        FrameReport.Write(f, sound, tilt, report);
         Assert.Equal((int)PhoneState.Playing, report[FrameReport.State]);
         Assert.Equal(12, report[FrameReport.WheelDeg]);
         Assert.Equal(8, report[FrameReport.PitchDeg]);
@@ -298,10 +301,10 @@ public class PhoneSessionTests
         Assert.Equal(s.LabelsVersion, report[FrameReport.LabelsVersion]);
 
         s.Pause();
-        s.Frame(Frame60, tilt, false, W, H);
-        FrameReport.Write(s, tilt, report);
+        f.Frame(Frame60, tilt, false, W, H);
+        FrameReport.Write(f, sound, tilt, report);
         Assert.Equal((int)PhoneState.Paused, report[FrameReport.State]);
-        Assert.Throws<ArgumentException>(() => FrameReport.Write(s, tilt, new double[FrameReport.Length - 1]));
+        Assert.Equal((int)PhoneScreen.Pause, report[FrameReport.Screen]);
     }
 
     [Fact]
@@ -468,10 +471,9 @@ public class PhoneSessionTests
         Assert.Contains("TAP TO SKIP", s.Strings);
         s.SkipFinale();
         Assert.Equal(PhoneState.Completed, s.State);
-        Assert.Equal("MISSION COMPLETE", s.ResultTitle);
-        Assert.Contains("GLASS WASP DESTROYED", s.ResultLines);
-        Assert.Contains(s.ResultLines, l => l.StartsWith("SCORE "));
-        Assert.Contains(s.ResultLines, l => l.StartsWith("ARMOR LEFT "));
+        s.Frame(Frame60, Tilt(), false, W, H);   // the game counts the bonus (the flow shows the result: PhoneScreensTests)
+        Assert.Equal(GameStage.MissionComplete, s.Game.Stage);
+        Assert.NotNull(s.Game.LastBonus);
     }
 
     [Fact]
@@ -491,15 +493,11 @@ public class PhoneSessionTests
         s.Run.World.Score = 1234;
         s.Run.ForceStateForDiagnostics(RunState.GameOver);
         Assert.Equal(PhoneState.GameOver, s.State);
-        Assert.Equal("GAME OVER", s.ResultTitle);
-        Assert.Contains("FINAL SCORE 01234", s.ResultLines);
         s.Restart();   // PLAY AGAIN
         Assert.Equal(PhoneState.Playing, s.State);
 
         s.Run.ForceStateForDiagnostics(RunState.Escaped);
         Assert.Equal(PhoneState.Escaped, s.State);
-        Assert.Equal("MISSION FAILED", s.ResultTitle);
-        Assert.Contains("THE BOSS ESCAPED", s.ResultLines);
     }
 
     [Fact]
@@ -519,5 +517,82 @@ public class PhoneSessionTests
             Assert.True(light < full, $"{light} < {full}");
         }
         finally { LineArt.Quality = GlowQuality.Full; }
+    }
+
+    // ---- a session on a Game (stage 2) ----
+
+    static Game CampaignGame(int missionIndex = 0)
+    {
+        var missions = PhoneFlowTests.Missions.Campaign;
+        var g = Game.ContinueAt(missions, new FeelSettings(), new GameSettings(), missionIndex, 0, 3);
+        g.StartMission();
+        return g;
+    }
+
+    [Fact]
+    public void OnGame_PlaysItsRun_FrameCallsGameUpdate()
+    {
+        var g = CampaignGame();
+        var s = new PhoneSession(g);
+        Assert.Same(g, s.Game);
+        Assert.Same(g.Run, s.Run);
+        Run(s, 1, Tilt(gas: 1));
+        Assert.True(g.Run!.World.Time > 0.9);
+        s.Run.ForceStateForDiagnostics(RunState.Completed);
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.Equal(GameStage.MissionComplete, g.Stage);   // Game.Update saw the end
+    }
+
+    [Fact]
+    public void OnGame_NotStarted_Throws()
+    {
+        var g = Game.ContinueAt(PhoneFlowTests.Missions.Campaign, new FeelSettings(), new GameSettings(), 0, 0, 3);
+        Assert.Throws<ArgumentException>(() => new PhoneSession(g));
+    }
+
+    [Fact]
+    public void OnGame_HelpInMission1AndPractice_Only()
+    {
+        Assert.True(new PhoneSession(CampaignGame(0)).ShowHelp);
+        Assert.False(new PhoneSession(CampaignGame(1)).ShowHelp);
+        Assert.True(NewSession().ShowHelp);   // practice
+        var s = new PhoneSession(CampaignGame(1));
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.DoesNotContain("PAUSE: TOP RIGHT", s.Strings);
+    }
+
+    [Fact]
+    public void OnGame_Campaign_RestartDoesNothing()
+    {
+        var s = new PhoneSession(CampaignGame());
+        Run(s, 1, Tilt(gas: 1));
+        var world = s.Run.World;
+        s.Pause();
+        Assert.False(s.CanRestart);
+        s.Restart();
+        Assert.Same(world, s.Run.World);
+        Assert.Equal(PhoneState.Paused, s.State);
+    }
+
+    [Fact]
+    public void Shake_ReachesTheFrame()
+    {
+        var s = NewSession();
+        Assert.True(s.Shake);
+        s.Shake = false;
+        Assert.False(s.Shake);
+    }
+
+    [Fact]
+    public void StageOneConstructor_IsAPracticeGameWithThatSeed()
+    {
+        var s = new PhoneSession(ProvingGroundJson, 5);
+        Assert.True(s.Game.Practice);
+        Assert.Single(s.Game.Missions);
+        Assert.Equal("proving-ground", s.Game.Mission.Id);
+        var t = new PhoneSession(ProvingGroundJson, 5);
+        Run(s, 2, Tilt(gas: 1));
+        Run(t, 2, Tilt(gas: 1));
+        Assert.Equal(s.Run.World.Agents.Select(a => a.Distance), t.Run.World.Agents.Select(a => a.Distance));
     }
 }

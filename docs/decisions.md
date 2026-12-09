@@ -2191,30 +2191,320 @@ older deploy). *Cost to change:* none.
 
 ## Checks only you can do (phone version)
 
-The phone version was built and tested in a desktop browser only. Nothing below has been tried on a phone.
+The phone version (stage 2: the whole campaign) was built and tested in a desktop browser only (Chromium, and Edge for
+the service worker). Nothing below has been tried on a phone. Do the first four first.
 
-1. **Real tilt on the iPhone** (Safari, then Add to Home Screen). Tilting the top edge away should be gas and toward
-   you brake: check it is, holding the phone sideways both ways round. Does turning the phone clockwise steer right? Do the dead zones (3 degrees steering, 5 degrees pitch), full lock (30 degrees) and full gas/brake
-   (25 degrees) feel right? Are signs right in both landscape directions? Is the 0.03 s smoothing lag unnoticeable?
-2. **Speed.** Open `https://johnovanni.github.io/NightPursuit/?stats` once and read FPS, FRAME and DRAW while driving.
-   Target 60 fps, floor 30. If DRAW is above about 8 ms or FRAME above about 12 ms (D234), the next step is WebAssembly AOT;
-   that needs `dotnet workload install wasm-tools`, which needs your OK. Try `?glow=light` and `?glow=nohalo` too.
-3. **Safari's motion permission prompt:** does it appear on the start tap, and does Allow work? What shows if you tap
+1. **Play from the home-screen icon, in Airplane Mode.** On the iPhone: open the link in Safari, tap Share, Add to Home
+   Screen. The home-screen app keeps its own storage and offline copy, separate from Safari's, so open the icon while
+   online (Wi-Fi: the first visit downloads about 13 MB) and wait until the title in the app itself says READY TO PLAY
+   OFFLINE. Swipe the app away to close it fully. Turn Airplane Mode on and open the icon again: the game should load
+   full screen, sideways, and play a mission with no network, music included. Safari and iPhone offline play have never been tried: if the title never says READY, or the game will not
+   open offline, tell us what it showed.
+2. **Real tilt.** Tilt the top edge away from you for gas and toward you for brake, holding the phone sideways both
+   ways round. Does turning it clockwise steer right? In SETTINGS, try STEERING and GAS AND BRAKE (1 to 5): does full gas
+   now come soon enough at GAS AND BRAKE 3 (full gas at 18 degrees)? Try 4 too. Is the 0.03 s smoothing lag unnoticeable?
+3. **Lock the phone or take a call mid-mission, then come back.** You should see the pause menu; RESUME shows the hold
+   screen ("HOLD THE PHONE THE WAY YOU WANT TO DRIVE"), and its tap takes a new straight-ahead (D240); lying the phone
+   nearly flat should say "HOLD THE PHONE MORE UPRIGHT, THEN TAP." (D241). If the page was thrown out of memory, CONTINUE
+   GAME on the title should bring you to the right mission's briefing with your score and spare cars (the game is saved
+   when each mission's result is known). Also check the pause reasons that only a phone can cause: after the lock the
+   pause menu should say "PAUSED WHILE YOU WERE AWAY FROM THE GAME.", and if the motion readings stop it should say
+   "NO MOTION READINGS — TAP RESUME." (D240).
+4. **Speed in mission 6.** Open `https://johnovanni.github.io/NightPursuit/?stats` (or add it to the address before Add to
+   Home Screen), CONTINUE or START into the last missions, and read FPS, FRAME and DRAW while driving. Target 60 fps,
+   floor 30. On this PC the busiest moments came to about 3 to 7 ms a frame (D270), but a PC is not a phone: if DRAW is
+   above about 8 ms or FRAME above about 12 ms, the next step is WebAssembly AOT (needs `dotnet workload install
+   wasm-tools`, which needs your OK). Try `?glow=light` and `?glow=nohalo` too.
+5. **Sound** (turn SOUND on in SETTINGS; it is off by default). The first tap after that downloads the music (about 2.3 MB).
+   Play mission 1 to its boss, the Black Heron: does the music change when it appears? Do the effects play with Silent Mode
+   off and stop with it on (set with the Action button or Control Center; the page asks for "ambient" sound)? Does sound go quiet when you lock the phone or switch
+   apps, and come back after RESUME? Music from the offline copy (Airplane Mode, sound on) has never been tried on Safari.
+6. **Safari's motion permission:** does the prompt appear on the first tap, and does Allow work? What shows if you tap
    Don't Allow (the page should say motion is not available and not start)?
-4. **Multi-touch:** steering by tilt while another finger uses the buttons or weapons; do taps get lost, and does a
-   quick second tap zoom the page (it should not, D235)?
-5. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
-6. **568 x 320 screens:** the readouts can overlap the boss bar (D222). Only matters on a small phone.
-7. **Add to Home Screen:** does it open full screen, and does the orientation lock or rotate sensibly?
-8. **After merging:** turn Pages on (Settings, Pages, Source: GitHub Actions) before pushing the merge, then open the
-   link and check it loads (the workflow itself has not run yet). If it was pushed first, run the workflow by hand.
-9. The phone version plays the Proving Ground only; the other missions are for later.
-10. **The screen should stay on while racing** (D239), also with Low Power Mode on, in Safari and from the home screen.
-    `?stats` says SCREEN KEPT ON when the page holds it. Tell us if it dims or locks mid-race.
-11. **A hard turn may rotate the page to portrait** (auto-rotate), which pauses it ("PAUSED WHILE THE PHONE WAS
-    UPRIGHT"). Tell us if that happens while steering.
-12. **GUNS or FIRE near the bottom edge:** holding them close to the home indicator may trigger the swipe-home gesture.
-    Tell us if the game leaves or the app switcher appears.
-13. **Coming back** from locking the phone or another app: the pause menu, then RESUME, should show the hold screen and
-    its tap should resume with a new straight-ahead (D240). Lying the phone nearly flat at the tap should say "HOLD THE
-    PHONE MORE UPRIGHT, THEN TAP." (D241).
+7. **The screen should stay on while racing** (D239), also with Low Power Mode on, in Safari and from the home screen.
+   `?stats` says SCREEN KEPT ON when the page holds it. Tell us if it dims or locks mid-race.
+8. **Touch.** Steering by tilt while another finger uses the buttons or weapons: are taps lost, and does a quick second
+   tap zoom the page (it should not, D235)? Do the menus scroll with a finger where they are long (the briefing on
+   a small phone, the high scores)? Can you hit the initials keyboard and the settings buttons easily, and is
+   everything readable? Holding GUNS or FIRE near the bottom edge may trigger the swipe-home gesture: tell us if the game
+   leaves or the app switcher appears.
+9. **A hard turn may rotate the page to portrait** (auto-rotate), which pauses it ("PAUSED WHILE THE PHONE WAS
+   UPRIGHT"). Tell us if that happens while steering.
+10. **Storage is per app.** Scores and the saved game made in Safari do not show in the home-screen app (and the other
+    way round); that is expected. In a private Safari window the title should say once that nothing can be saved.
+11. **Updates.** After a later release, open the home-screen app: the title should say "A NEW VERSION IS READY" with an
+    UPDATE button; tap it and the new version loads. (Not tried: only a second published build can show it.)
+12. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
+13. **568 x 320 screens:** the readouts can overlap the boss bar (D222) and menu text drops to 11 px (D263). Only matters
+    on a small phone.
+14. **After merging:** Pages must be on (Settings, Pages, Source: GitHub Actions); check the link loads, the title shows
+    the version, and START and CONTINUE work. If the workflow ran before Pages was on, run it by hand.
+
+## Phone version, stage 2 (2026-12-09)
+
+**D244. BriefingWords: loadout and road return whole lines, traffic and police have both forms.** The brief says each
+method returns the line "including the label and its padding", but its test cases give `Traffic(0)` as "NONE" and
+`Police(null)` as "NONE". So `Traffic(double)` and `Police(PoliceDefinition?)` return the words only (as the old
+`TrafficWords` and `PoliceWords` did), and `TrafficLine(m)` and `PoliceLine(m)` add the "TRAFFIC   " and "POLICE    "
+labels. `Loadout(m)` and `Road(m)` return the whole line. The Windows screen now calls the four line methods and its
+text is unchanged. *Cost to change:* none.
+
+**D245. Windows unchanged after the shared-code moves (Tasks 2 and 3).** The 596 baseline pictures (`tools/phone/baseline.ps1`)
+were taken twice before any change: identical, so no picture is on the noise list. After Tasks 2 and 3, 592 are identical
+and 4 differ, each only in its words: `screen-briefing-2.png` (HARBOUR LIGHTS → HARBOR LIGHTS, "old harbour" → "old
+harbor"), `screen-briefing-4.png` ("Grey Warden" → "Gray Warden" in the text and BOSS: GRAY WARDEN; the boss portrait
+is the same pixel for pixel) and `screen-complete.png` / `screen-complete-extra.png` (GREY WARDEN DESTROYED → GRAY
+WARDEN DESTROYED; the plan expected the boss name might show elsewhere). Timing: the plan asked for ±5 %; OnRender
+measured 1.512 ms before, then 2.651 ms and 1.705 ms in two runs after. Ruled as noise on this PC, not a change: the
+"rasterising" figure, which is WPF's own work and touches none of the moved code, moved by the same ratio (118 → 227 →
+138 ms), and the code the timing draws (the play scene) was not changed; only the briefing portrait and the briefing
+words moved. All runs are far inside the 8 ms budget. *Cost if wrong:* a slowdown of about 0.2 ms a frame on Windows,
+which the stage 2 final review's re-measure would show.
+
+**D246. Bad settings and scores are left in the store; a bad saved game is removed.** The ruling fixes the saved game
+(removed, with the notice). For settings and high scores the phone loads defaults or a new table with the notice and
+does not remove the key: the next save overwrites it anyway, and until then the bad text is still there if the owner
+wants to look at it in the browser's tools. *Cost to change:* one `Remove` call each.
+
+**D247. Saving to an unavailable store says nothing.** `Available` false means the flow already shows "SCORES AND
+SETTINGS CANNOT BE SAVED IN THIS BROWSER WINDOW." once on the title, so the save methods return no notice then
+(the "STORAGE IS FULL" text would be wrong and would repeat). Only a refused write on an available store returns a notice.
+*Cost to change:* none.
+
+**D248. The screen model's shape (PhoneFlow, Task 7).** The brief fixes the fields; the calls inside them: the briefing's
+`Left` and `Right` are plain lines in a fixed order (MISSION n OF 6 or PRACTICE, the briefing text, LOADOUT, ROAD,
+TRAFFIC, POLICE, SCORE / SPARE CARS; then BOSS, PHASES and the missile line, or the NO BOSS line), and the page colors
+them by place, as §6.2 lists (the model's title is always drawn amber). The saved game's line
+"MISSION 3: GLASS CANYON · SCORE 12345 · SPARE CARS 2" is the CONTINUE GAME button's `Note` ("under it", §6.2), with
+the score in Windows' five places (SCORE 00500). The build version is a new `Footer` field (small and gray at the
+bottom), set only on the title. The quit check and the new-game check have no big button (neither answer is the
+obvious one). High-score rows keep Windows' two-place rank (" 1. JMA   18450   MISSION 4"), so ten rows line up.
+*Cost to change:* small; the page (Task 9) is the only reader.
+
+**D249. RECENTER and UPDATE are the page's buttons; offline and update lines from §6.7.** Both are in the model (so the
+page draws them with the others) but `Tap` ignores their ids: RECENTER calibrates on the page and resumes the session
+itself, and the flow notices at the next frame (back to play, with the pause-menu settings applied as RESUME does);
+UPDATE asks the service worker to swap in the new build (Task 11). The title's lines are §6.7's, which agree with the
+controller's ruling: "GETTING READY FOR OFFLINE PLAY…" (OfflineStatus 0, also the value until the page says),
+"READY TO PLAY OFFLINE" (1), nothing (2); "A NEW VERSION IS READY" (green) with UPDATE. *Cost to change:* a `case`
+each in `PhoneFlow.Tap`.
+
+**D250. The Patrol Ground has a boss.** The brief's `Briefing_NoBoss_SaysReachTheEnd` and Task 9's walk-through expect
+the Patrol Ground's briefing to say "NO BOSS: REACH THE END OF THE ROAD", but its file has the Night Heron (two
+phases), and every other bundled mission has a boss too. The mission files are not changed; the test checks the line on
+a copy of the Patrol Ground with its boss taken out, and also that the real one shows BOSS: NIGHT HERON. Task 9's step 3
+should expect the boss lines. *Cost to change:* none.
+
+**D251. NEW GAME, confirmed, starts the new game at once.** "YES, NEW GAME" removes the saved game (§6.3) and opens
+mission 1's briefing, which saves mission 1, score 0, three spare cars as every new game does; it does not go back to
+the title first. *Cost to change:* one line.
+
+**D252. A pending score stays saved until the high scores are.** When SAVE on the initials screen cannot write the high
+scores (storage full), the entry is in this session's table (shown with NEW) and the notice says so, but the pending
+score in `nightpursuit.game` is kept, so the next start asks for the initials again instead of losing the score. Once the
+table is written (or storage is unavailable, where nothing is kept anyway) the pending score is removed. A pending
+score that no longer qualifies when the game starts (the table changed in another window) is dropped without asking.
+A practice link opened while a score is pending plays first; its TITLE then opens the initials, so a new game cannot
+overwrite the waiting score. When the store refuses a saved-game write (full), the rule is that a page closed afterwards
+never brings back a state better for the player than the truth: a refused pending score (game over, quit, all six done)
+and a refused MISSION FAILED save each remove the old value (removing works on a full store), so the ended game cannot
+return as CONTINUE GAME and the lost spare car cannot come back; the campaign is then not saved, as the notice "COULD NOT
+SAVE THE GAME: THE PHONE'S STORAGE IS FULL" says, and this visit plays on from memory. A refused MISSION COMPLETE save
+leaves the mission-start save, which is worse than the truth (that mission is played again) rather than losing the
+campaign. A new game's first save also removes the old value if refused (normally there is none). *Cost to change:*
+small (one flag per call in `PhoneFlow.ShowOutcome`).
+
+**D253. Notices follow Windows' rule.** As `ScreenFlow`: a problem raised by a tap that changes the screen shows on the
+next screen and is cleared at the change after; a settings-save failure shows at once on the settings screen. "SCORES
+AND SETTINGS CANNOT BE SAVED IN THIS BROWSER WINDOW." is such a notice on the first screen (the title, or a test link's
+briefing), so it is said once. *Cost to change:* small.
+
+**D254. Practice results.** PLAY AGAIN starts the mission over at once, without the hold screen (as stage 1; the phone is
+already in the hand). A practice game quit from its briefing has no run, so its result offers TITLE only. The lines are
+Windows' for each result, including MISSION FAILED's "YOU LOSE A SPARE CAR" (Windows says it in practice too).
+`PhoneSession.CanRestart` and `Restart` are practice-only, as `Game.RestartMission` is. *Cost to change:* small.
+
+**D255. Phone sound decisions.** `PhoneSound` runs Core's `SoundDirector` (the run-only entry) only while SOUND is on; with
+it off the cues and steady sounds are empty and silent, but the music choice, level and generation are still worked out
+(the page plays them only when SOUND is on), so turning sound on mid-boss gives the boss track. The flow's menu cues are
+always taken each frame, so none are saved up while sound is off. Menu cues, by tap id the flow handled: BACK, NO, KEEP and
+QUIT give MENU BACK; an initials letter MENU LETTER; every other tap (including the hold tap, RESUME, YES and the settings
+rows) MENU CONFIRM; a tap the flow ignored gives none. Initials' delete button is "back", so it gives MENU BACK. The World
+is read for cues on every screen (so the final wreck sound plays as the result opens); the steady sounds only on the play
+screen. *Cost to change:* small.
+
+**D256. Phone music.** Theme on the hold, play and pause screens and on Settings or the quit check opened from pause; boss
+track from the first `BossAppeared` in the current World; none elsewhere (so a result, even after QUIT from pause, is
+silent). The level is Core's `MusicSlots.PauseLevel` (0.4) on those pause screens, including Settings from pause (the
+brief's rule; Windows keeps Settings at full level so volume changes can be heard: the page may follow that later). The
+generation goes up when the hold screen opens and when a new World starts without one (a practice restart); the first World
+after a hold does not count again, so the theme is not restarted by tapping to start. *Cost to change:* small.
+
+**D257. Frame report 12-31.** `FrameReport.Write(flow, sound, tilt, into)` is added and the session overload kept until the
+web app switches over (Task 9). With no session State is -1 and the tilt, gun and time fields 0. `SteerFullDeg` is
+`TiltSteps.SteerFullDeg(SteeringStep)`. Cues travel as `PhoneSound.CueNumbers()` (cue index, volume, pan per cue).
+`FrameReport.Length` is 32; the web app allocates by `Length`, so it just gets a longer array. *Cost to change:* none.
+
+**D258. A full browser store still counts as available.** `storageAvailable()` (main.js) is a test write and remove. A
+store that refuses the test write with `QuotaExceededError` while it already holds something is full, not refused: it is
+reported available, so the saved game and scores are still read and each failed save says "…THE PHONE'S STORAGE IS
+FULL". An empty store that refuses the write (old Safari private windows, whose quota is 0) is unavailable, and the
+title says once that nothing can be saved (D247). *Cost if wrong:* a full store in a private window would show STORAGE
+IS FULL on each save instead of the one line on the title.
+
+**D259. The page writes every menu in upper case.** The mission files' briefing texts are in mixed case (Windows shows
+them so); the phone's text is upper case everywhere (stage 1), so `#menu` has `text-transform: uppercase` and the model,
+the mission files and Windows are unchanged. The title's footer is "VERSION 0.1.0 · A8E943F" (the informational
+version with the commit cut to seven places); `GameInterop.Boot` writes it. *Cost to change:* one CSS line; one method.
+
+**D260. RECENTER and the return to play after being away (page side of D249).** RECENTER shows the hold screen over the
+pause menu; its tap calibrates and calls `Resume()`, and the flow returns to play at the next frame. After a pause for
+the page being hidden or the motion readings stopping (stage 1's D228, D240), every tap that leads back to play
+(RESUME, practice RESTART and PLAY AGAIN) goes to the flow first, and when the screen is then play the hold screen shows
+over it with the road frozen until its tap: one rule instead of one per button. UPDATE's tap does nothing yet (Task 11
+gives it the service worker; until then the title never offers it, and the title says "GETTING READY FOR OFFLINE PLAY…",
+the flow's value until the page says otherwise). The controls show only on the play screen; the screen is kept on while
+the hold screen is up (now before every mission, after DRIVE) and during play. *Cost to change:* small.
+
+**D261. Sound that cannot start is said on every pause menu.** `PhoneFlow.SoundFailed()` shows "SOUND COULD NOT START"
+on the screen in front (Windows' notice rule, D253) and sets `SoundProblem`, which the pause menu adds to its notice
+(once) until SOUND is tapped in Settings, which is a new try (§6.5: "on the screen in front and in the pause menu").
+*Cost to change:* small.
+
+**D262. The briefing's right column follows Windows' colors.** BOSS in bold white, the phases white, the missile warning
+amber (Windows' `BriefingScreen.xaml`); the screen model's comment said the phases were amber and is corrected. NO BOSS
+is bold white. *Cost to change:* one line in menus.js.
+
+**D263. The layout check draws the game's own screens.** `window.nightLayoutCheck()` gets its sample screens from C#
+(`LayoutSamples`: throwaway flows over in-memory stores, walked to each screen with its longest words, so nothing the
+player saved is touched) and draws each in the real `#menu` at the current size, then shows the real screen again.
+Initials keys under 44x44 are listed in `problems` (one line with their size), as the brief expects at 568x320. The
+pause samples are drawn with the longest "why it paused" note, and one practice pause has RESTART grayed out during a
+respawn (so the page's RESTART note shows) and the SOUND COULD NOT START notice: the fullest pause menu. Menu text
+is checked against 11 px (§6.2); the controls, the hold screen and the could-not-start page keep stage 1's 12 px.
+*Cost to change:* none (testing only).
+
+**D264. The page's volume law is Windows' mixer, not v/10.** The brief says "gains from volumes 0..10 as `v/10` like
+Windows' mixer", but Windows' mixer (`AudioMixer.Gain`) is 0 at 0, otherwise 3 dB a step with 10 = 1.0 (5 is -15 dB,
+about 0.18, not 0.5; the default music volume 7 is -9 dB, about 0.35). sound.js follows the mixer (`volumeGain`), so a setting sounds the same on both. *Cost to change:* one
+line in sound.js.
+
+**D265. How the page plays sound (Task 10).** (1) A tap starts sound only where it is on: the hold screen's tap when
+SOUND is on, and the SOUND toggle when it turns sound on (after the game has seen the tap, so a failure is said after the
+toggle's new try, D261). That tap makes or resumes the AudioContext, sets the iPhone audio session to "ambient", starts
+the effects loading once, and plays each music element for a moment behind a zero gain ("primes" it), because iPhone
+lets an element play without a tap only once a tap has started it; this starts fetching both tracks then. (2) With sound
+off for 0.15 s, or the page hidden, the music is paused and the AudioContext suspended (battery; no engine drone behind
+another app); the next frame with sound on resumes it. (3) "SOUND COULD NOT START" is reported when the AudioContext
+cannot be made or resumed, when no effect file at all could be loaded, or when the sound code throws; one missing file or
+a music track that will not play is only a console warning (once per track; a track that cannot be played at all is
+tried again every 30 s). The game is told at the next frame that is not the hold screen: a failure in the hold screen's
+tap would otherwise put the notice on the screen that is closing, so it shows over the road instead (and on the pause
+menu, D261). (4) The
+cue-to-file table comes from C# (`GameInterop.CueFiles()`, from `SoundCues.FileName`), not a copy in JavaScript. (5)
+Windows' numbers are kept: the 24-voice limit with its quietest-drops rule, the effects' equal-power pan, the siren's own
+linear left/right law, music fades of 2 s to the boss and 1.5 s otherwise, the 0.3 s pause-level ramp, a -1 dB limiter
+(a Web Audio compressor at ratio 20, which adds about 0.6 dB of make-up gain). A new music generation on the same track
+cuts it and fades it in again from the start (Windows cross-fades two copies; the page has one element per track). (6)
+The effects are mono AAC at 96 kb/s in .m4a (the WAVs are mono). The two music tracks are copied by the script into
+wwwroot/music as theme.mp3 and boss.mp3 and committed (the brief's fallback): linked from content/music in the csproj
+they were published, but the development server answered them with an empty page (its manifest looks for linked files
+in wwwroot), so the browser check could not play them. Git stores the copies' bytes only once (the same blobs), and
+`SoundFilesTests` fails if a copy differs from its content/music track. (7) `nightForce('boss')` (DEBUG builds only) moves the
+car to the end of the approach so the boss appears at the next frame, for checking the boss music. *Cost to change:*
+small, in sound.js.
+
+**D266. The home-screen icons (Task 11).** `tools/phone/make-icons.ps1` scales the .ico's 256x256 image (found by its
+size) with Lanczos. The 512 one was compared with the 256 at the same size on screen: the neon lines are as soft as in the
+256 (the icon's own glow), not blurrier, so 512 stays the largest manifest icon (§6.7's fallback to 256 was not needed).
+The 180 apple-touch-icon is flattened onto black (iPhone fills see-through pixels with black and rounds the corners
+itself); the 192 and 512 keep the icon's own see-through rounded corners. The manifest lists all three (the brief's "the
+three icons"); index.html also links the 192 as the page icon, so no browser asks for a missing favicon.ico. *Cost to
+change:* one line each in the script.
+
+**D267. How the page runs the service worker (Task 11).** (1) js/main.js registers it as the last step of starting the
+game (the brief's "after Blazor starts"), not from a script in index.html, because main.js is where the game is told
+the results; so the first visit's download of the whole app never delays the game's start. (2) `updateViaCache: 'none'`:
+the update check also skips the browser's copy of service-worker-assets.js, so a new worker never installs with the file
+list of the build before it (GitHub Pages lets a browser keep a file for 10 minutes). (3) READY TO PLAY OFFLINE needs an
+active worker and this app's cache (`nightpursuit-offline-<version>`); the development server's worker caches nothing,
+so there the title has no offline line (status 2) instead of a false READY. A very first install that fails (a file
+could not be fetched) is also status 2 for that visit; the browser tries again at the next. (4) UPDATE shows only for a
+worker that waits behind a running one: the very first install also passes "installed" on its way to active, which
+first showed UPDATE by mistake (found in the development check, fixed). (5) UPDATE shows "UPDATING…" over the page,
+posts "skip-waiting" and reloads on `controllerchange`, or when the new worker is active (a page opened with a forced
+reload is not controlled and gets no `controllerchange`), or if it is thrown away; it does nothing unless the report's
+screen is the title. If another window of the game swapped the new build in first, this window's `controllerchange` calls `showUpdateReady()`, `UpdateReady` becomes false and UPDATE disappears; that window keeps running the old build until it restarts. (6) The worker
+answers the music's range requests (`<audio>` asks for "bytes=0-1" first) with 206 and the part, cut from the cached
+file: Safari will not play media from a worker that answers them with the whole file. (7) Page loads at any address in
+the app that is not one of its files (`./?tilt=sim`, `./?mission=…`) get the cached index.html. *Cost to change:* small,
+in main.js and service-worker.published.js.
+
+**D268. What the offline cache holds (Task 11).** Publishing writes .br and .gz copies of the text, .wasm and .dat files
+(120 copies, 6.99 MB) but none of the .mp3, .m4a or .png files, and service-worker-assets.js lists none of the copies:
+it lists 95 files, which the worker caches once each (the worker also skips any .br/.gz should a later SDK list them).
+Cached: 13.1 MB of files (13,096,027 bytes; the browser reports 13.3 MB): the .NET files (48 in _framework, 10.0 MB, including all three
+ICU files, 2.6 MB, of which the browser uses one), the music (2.35 MB), the 32 effects (0.38 MB), the page, css, js, icons
+and manifest. The published folder is 20.1 MB with the copies. Turning on `InvariantGlobalization` would drop the ICU
+files (the game formats with the invariant culture already) but changes the runtime, so it is left for the owner.
+*Cost to change:* one project property.
+
+**D269. The service worker was checked in a separate headless Edge, not the built-in browser.** The built-in browser
+refuses to register any service worker ("An unknown error occurred when fetching the script": the request never reaches
+the server), so Task 11's browser checks ran in Microsoft Edge started headless with a throwaway profile in the session's
+scratch folder (driven by its debugging port; nothing in the owner's browsers was touched), against the published folder
+with the workflow's sed applied, served under /NightPursuit/ by a local static server. The profile was deleted afterwards.
+*Cost if wrong:* none for the app; a later check can use the same way.
+
+**D270. Speed of the whole game, measured as stage 1 did (Task 12).** Method as D231: a Release `dotnet publish` of the
+Web project (no AOT), served from 127.0.0.1 by Python's static server, in the desktop app's built-in browser (Chromium) at
+956x440, device-pixel ratio 1, `?stats&tilt=sim`, pitch +40 degrees (full gas, set after the hold tap: arrow keys pressed
+before it are taken as the neutral), `nightBench(600)` = 10 s of driving, three in a row on one page load (the first from the
+start of the mission, the next two further down the road where more traffic is ahead). Patrol Ground by
+`?mission=patrol-ground`; mission 6 (Last Light) by a saved game at index 5, then CONTINUE GAME. Sound on = SOUND ON in
+SETTINGS (saved), one tap on the hold screen to start the audio: AudioContext running, 32 of 32 effects loaded, the theme
+playing, up to 24 voices at once (the limit). FRAME includes the page's sound work (`frameSound`); the audio itself is
+mixed by the browser on another thread and is not in these numbers. Milliseconds; mean unless marked; ops are drawing
+commands a frame.
+
+| Run (600 frames) | UPDATE | DRAW mean / median / 95th | REPLAY median / 95th | INTEROP | FRAME median / 95th | ops |
+|---|---|---|---|---|---|---|
+| Stage 1, Proving Ground, before D233 (4 loads, 1,800 frames) | 0.50-0.86 | 4.5-8.0 / 4.1-7.3 / 7.2-12.8 | 0.8-1.4 / 1.5-2.7 | 0.40-0.68 | 5.9-10.3 / 10.1-17.7 | ~230 |
+| Stage 1 after D233 (driving) | - | 2.2-4.6 (same picture) | - | 0.19-0.30 | 2.6-6.1 (same picture) | - |
+| Patrol Ground, sound off: 1 / 2 / 3 | 0.88 / 1.17 / 1.42 | 2.6 / 2.5 / 4.2; 4.5 / 4.2 / 8.9; 6.4 / 6.0 / 9.4 | 0.6 / 1.3; 1.1 / 2.5; 1.4 / 2.7 | 0.14 / 0.15 / 0.12 | 4.0 / 7.3; 6.6 / 13.9; 9.0 / 14.5 | 360 / 513 / 667 |
+| Patrol Ground, sound on: 1 / 2 / 3 | 0.92 / 0.94 / 0.96 | 2.6 / 2.4 / 3.9; 3.1 / 2.6 / 4.8; 5.1 / 5.2 / 7.4 | 0.5 / 1.1; 0.7 / 1.5; 1.1 / 2.0 | 0.15 / 0.16 / 0.13 | 4.0 / 7.0; 4.5 / 7.7; 7.7 / 11.4 | 351 / 442 / 535 |
+| Mission 6, sound off: 1 / 2 / 3 | 0.41 / 0.39 / 0.46 | 2.1 / 1.9 / 3.0; 2.6 / 2.6 / 4.2; 2.6 / 2.5 / 3.7 | 0.4 / 0.8; 0.5 / 1.1; 0.6 / 1.1 | 0.09 / 0.08 / 0.07 | 2.8 / 4.8; 3.6 / 6.0; 3.7 / 5.7 | 252 / 325 / 384 |
+| Mission 6, sound on: 1 / 2 / 3 | 0.52 / 0.42 / 0.60 | 2.6 / 2.3 / 4.4; 2.9 / 2.8 / 5.4; 3.5 / 3.4 / 5.9 | 0.5 / 1.2; 0.5 / 1.3; 0.8 / 1.5 | 0.16 / 0.12 / 0.10 | 3.4 / 7.1; 4.0 / 7.5; 4.9 / 8.8 | 250 / 314 / 388 |
+
+Reading: the busiest moment measured (Patrol Ground, run 3, 667 ops, 50,000 numbers) had a FRAME median of 9.0 ms and a
+95th percentile of 14.5 ms with sound off, and 7.7 and 11.4 with sound on, so that part is the laptop's drift (it
+slows as it warms, D231), not sound; at equal pictures sound on and off agree within that drift (run 1: FRAME median 4.0
+both, 95th 7.3 against 7.0). Sound's page work therefore costs nothing that shows here. DRAW grows with the picture (2 to
+6 ms; the more cars and police, the more ops), as in stage 1, and all medians fit 16.7 ms; the Patrol Ground's third run
+is the one that comes near the 12 ms rule of D234 at the 95th percentile (14.5), on a PC with its pane hidden and
+throttled. Every bench again had one very long REPLAY (230 to 1,200 ms, one frame, the browser catching up on the
+canvas, as D232), so REPLAY and FRAME are read by median and 95th percentile. Mission 6's first run was lighter than
+the Patrol Ground's (250 against 360 ops), so "the later missions draw more" was not found here at the start of the road;
+the trucks and police further on were measured only as far as run 3. **This PC's browser is not a phone:** an iPhone's
+WebAssembly interpreter will be slower, and its canvas is filled by a different GPU. The owner's `?stats` in mission 6 is
+the real test (the checks list, item 4). Not measured: the GPU's filling of the canvas, the iPhone, the music's and effects'
+real audio load, a boss fight (no run reached a boss).
+*Cost to change:* none.
+
+**D271. The "SOUND OFF" mark needs no profile option.** The phone's `FrameState` never sets `SoundOff` (nor `NoSound`),
+so Render's `Hud.DrawSoundMark` is never reached and the HUD shows no mark on the phone; the setting is on the title
+and SETTINGS instead (§8 call 12, from the review: the mark would show in every game, under SWITCH). Windows
+still sets it from `Settings.SoundOn` (`GameLoop`). So the shared renderer needed no new profile flag. *Cost to change:*
+small (set `SoundOff` in `GameInterop`).
+
+**D272. The service worker checks every file's hash except `index.html`.** `install()` fetches each file in
+service-worker-assets.js with its SHA-256 as `integrity`, so a file that differs from the build (a stale copy, a bad
+download) fails the install and nothing half-cached is used; `index.html` is the exception: the Pages workflow rewrites
+its `<base href>` after publishing, so its hash in the list is not that of the file served, and it is fetched with
+`cache: 'no-cache'` only. The cost: a corrupt `index.html` would not be caught by the worker. The other files, which carry
+the game, are. *Cost to change:* none (the workflow could write the hash after its sed, a later job).
+
+**D273. The title footer shows the build, not a version number.** It said "VERSION 0.1.0 · <commit>", but 0.1.0 is only the
+phone project's `Directory.Build.props` number while the Windows game is v0.9.0, so it misled. `GameInterop.VersionLine` now
+returns "BUILD <first 7 places of the commit>", or null (no footer) when the build has no commit (a development build).
+*Cost to change:* none.

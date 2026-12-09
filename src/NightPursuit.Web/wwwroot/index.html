@@ -13,12 +13,17 @@
     <meta name="apple-mobile-web-app-title" content="Night Pursuit" />
     <title>Night Pursuit</title>
     <base href="/" />
+    <!-- The home-screen icon and the installed app (§6.7): the Windows game's icon (tools/phone/make-icons.ps1). The
+         service worker (offline play and updates) is registered by js/main.js once the game has started. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="stylesheet" href="css/app.css" />
 </head>
 
 <body>
-    <!-- The phone version of Night Pursuit: the Proving Ground. Everything is laid out by js/main.js inside #stage,
-         which covers the visible part of the page (visualViewport). -->
+    <!-- The phone version of Night Pursuit. Everything is laid out by js/main.js inside #stage, which covers the visible
+         part of the page (visualViewport). -->
     <div id="stage">
         <canvas id="game"></canvas>
 
@@ -36,29 +41,19 @@
             <div id="gauge" class="ctl" aria-label="Tilt gauge"><canvas id="gaugeCanvas"></canvas></div>
         </div>
 
-        <!-- The start screen: also shown for RECENTER. -->
+        <!-- A notice during play (from the game's screen model), over the road. -->
+        <div id="playNotice" hidden></div>
+
+        <!-- The menu screens (title, briefing, pause, results, initials, high scores, settings, the checks): built by
+             js/menus.js from the game's screen model. -->
+        <div id="menu" hidden></div>
+
+        <!-- The hold screen: before each mission, and for RECENTER (js/screens.js). -->
         <div id="start" class="screen" hidden>
             <div class="title">NIGHT PURSUIT</div>
-            <div class="sub">THE PROVING GROUND</div>
             <div id="startText" class="big">HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO START</div>
             <div id="startNote" class="note"></div>
-        </div>
-
-        <div id="pauseMenu" class="screen" hidden>
-            <div class="title">PAUSED</div>
-            <div id="pauseNote" class="note"></div>
-            <div class="menu">
-                <button id="resume">RESUME</button>
-                <button id="recenter">RECENTER</button>
-                <button id="restart">RESTART</button>
-            </div>
-            <div id="restartNote" class="note"></div>
-        </div>
-
-        <div id="result" class="screen" hidden>
-            <div id="resultTitle" class="title"></div>
-            <pre id="resultLines"></pre>
-            <button id="again">PLAY AGAIN</button>
+            <div id="holdNotice" class="note"></div>
         </div>
 
         <div id="simNote" hidden></div>

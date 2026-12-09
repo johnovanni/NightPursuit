@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using NightPursuit.Core.Missions;
-using NightPursuit.Core.Police;
 using NightPursuit.Core.Session;
 
 namespace NightPursuit.App.Screens;
@@ -33,9 +31,9 @@ public partial class BriefingScreen : UserControl
             Portrait.Name = boss.Name;
             BossNameText.Text = "BOSS: " + boss.Name.ToUpperInvariant();
             PhasesText.Text = $"{boss.Phases.Count} PHASES";
-            bool missiles = boss.Phases.Any(p => p.FiresMissiles);
-            MissileText.Text = missiles ? "FIRES MISSILES: WATCH FOR THE MISSILE WARNING" : "";
-            MissileText.Visibility = missiles ? Visibility.Visible : Visibility.Collapsed;
+            string? missileLine = BriefingWords.MissileWarning(boss);
+            MissileText.Text = missileLine ?? "";
+            MissileText.Visibility = missileLine is not null ? Visibility.Visible : Visibility.Collapsed;
         }
         else
         {
@@ -44,33 +42,13 @@ public partial class BriefingScreen : UserControl
             NoBossText.Text = "NO BOSS: REACH THE END OF THE ROAD";
         }
 
-        var l = m.Loadout;
-        LoadoutText.Text = $"LOADOUT   OIL {l.Oil}   SMOKE {l.Smoke}   CALTROPS {l.Caltrops}   MISSILES {l.Missiles}   STRIKES {l.Strikes}";
-        RoadText.Text = string.Create(CultureInfo.InvariantCulture,
-            $"ROAD      {m.ApproachLength / 1000:0.0} KM TO THE {(m.Boss is null ? "END" : "BOSS")}");
-        TrafficText.Text = "TRAFFIC   " + TrafficWords(m.Traffic?.CarsPerKm ?? 0);
-        PoliceText.Text = "POLICE    " + PoliceWords(m.Police);
+        LoadoutText.Text = BriefingWords.Loadout(m);
+        RoadText.Text = BriefingWords.Road(m);
+        TrafficText.Text = BriefingWords.TrafficLine(m);
+        PoliceText.Text = BriefingWords.PoliceLine(m);
         ScoreText.Text = $"SCORE {game.Score:00000}   SPARE CARS {game.SpareCars}";
 
         NoticeText.Text = flow.Notice ?? "";
         NoticeText.Visibility = flow.Notice is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    /// <summary>0 is NONE, up to 2 per km LIGHT, up to 5 MODERATE, above 5 HEAVY; the figure follows when above 0.</summary>
-    static string TrafficWords(double carsPerKm)
-    {
-        if (carsPerKm <= 0) return "NONE";
-        string level = carsPerKm <= 2 ? "LIGHT" : carsPerKm <= 5 ? "MODERATE" : "HEAVY";
-        return string.Create(CultureInfo.InvariantCulture, $"{level} ({carsPerKm:0.#} CARS PER KM)");
-    }
-
-    /// <summary>None or presence 0 is NONE, below 1 LOW, exactly 1 NORMAL, above 1 HIGH; then the starting heat when above 0.</summary>
-    static string PoliceWords(PoliceDefinition? police)
-    {
-        if (police is not { Presence: > 0 }) return "NONE";
-        string level = police.Presence < 1 ? "LOW" : police.Presence == 1 ? "NORMAL" : "HIGH";
-        if (police.StartingHeat <= 0) return level;
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{level}   STARTING HEAT {police.StartingHeat:0}: {HeatRules.LevelName(HeatRules.LevelOf(police.StartingHeat))}");
     }
 }

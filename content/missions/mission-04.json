@@ -1,7 +1,7 @@
 {
   "id": "mission-04",
   "title": "Neon Mile",
-  "briefing": "The city expressway never sleeps, and tonight the police are already watching you. Armored cars shrug off your guns, so save a missile or steer them into a wreck. The Grey Warden waits at the end of the mile.",
+  "briefing": "The city expressway never sleeps, and tonight the police are already watching you. Armored cars shrug off your guns, so save a missile or steer them into a wreck. The Gray Warden waits at the end of the mile.",
   "road": {
     "seed": 27,
     "minRadius": 260,
@@ -111,7 +111,7 @@
     "boss": "Full_Throttle_Pursuit.mp3"
   },
   "boss": {
-    "name": "Grey Warden",
+    "name": "Gray Warden",
     "cunning": 4,
     "health": 300,
     "look": "Twin",
