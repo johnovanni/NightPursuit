@@ -246,4 +246,43 @@ public class SessionGameTests
         Assert.Equal(GameStage.MissionComplete, g.Stage);
         Assert.Same(cw, g.Run.World);
     }
+
+    static MissionDefinition[] SixCampaign() =>
+        Campaign.MissionIds.Select(id => MissionLoader.LoadFile(Path.Combine(AppContext.BaseDirectory, "content", "missions", id + ".json"))).ToArray();
+
+    [Fact]
+    public void ContinueAt_StartsAtThatMissionsBriefing()
+    {
+        var g = Game.ContinueAt(SixCampaign(), new FeelSettings(), new GameSettings(), 2, 12345, 2);
+        Assert.Equal(GameStage.Briefing, g.Stage);
+        Assert.Equal(2, g.MissionIndex);
+        Assert.Equal(12345, g.Score);
+        Assert.Equal(2, g.SpareCars);
+        Assert.False(g.Practice);
+    }
+
+    [Fact]
+    public void ContinueAt_RunUsesSeedPlusIndex()
+    {
+        var missions = Three();
+        var played = new Game(missions, new FeelSettings(), new GameSettings(), false, 5);
+        for (int i = 0; i < 2; i++) { played.StartMission(); Complete(played); played.Continue(); }
+        Assert.Equal(2, played.MissionIndex);
+        var resumed = Game.ContinueAt(missions, new FeelSettings(), new GameSettings(), 2, played.Score, played.SpareCars, 5);
+        played.StartMission(); resumed.StartMission();
+        for (int i = 0; i < 600; i++) { played.Update(ControlFrame.Empty, 1 / 60.0); resumed.Update(ControlFrame.Empty, 1 / 60.0); }
+        Assert.Equal(played.Run!.World.Score, resumed.Run!.World.Score);
+        Assert.Equal(played.Run.World.Player.Distance, resumed.Run.World.Player.Distance);
+        Assert.Equal(played.Run.World.Agents.Count, resumed.Run.World.Agents.Count);
+    }
+
+    [Theory]
+    [InlineData(6, 0, 3)]
+    [InlineData(-1, 0, 3)]
+    [InlineData(0, -1, 3)]
+    [InlineData(0, 0, 100)]
+    [InlineData(0, 0, -1)]
+    public void ContinueAt_RejectsBadValues(int index, int score, int spares) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Game.ContinueAt(SixCampaign(), new FeelSettings(), new GameSettings(), index, score, spares));
 }

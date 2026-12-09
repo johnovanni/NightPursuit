@@ -43,10 +43,26 @@ public class CampaignTests
     }
 
     [Fact]
+    public void Mission04Boss_IsGrayWarden()
+    {
+        var m4 = MissionLoader.LoadFile(MissionPath("mission-04"));
+        Assert.Equal("Gray Warden", m4.Boss!.Name);
+        Assert.DoesNotContain("Grey", m4.Briefing);
+    }
+
+    [Fact]
+    public void Mission02Briefing_SaysHarbor()
+    {
+        var m2 = MissionLoader.LoadFile(MissionPath("mission-02"));
+        Assert.Contains("harbor", m2.Briefing);
+        Assert.DoesNotContain("harbour", m2.Briefing);
+    }
+
+    [Fact]
     public void Mission_values_match_the_plan()
     {
         var m2 = MissionLoader.LoadFile(MissionPath("mission-02"));
-        Assert.Equal("Harbour Lights", m2.Title);
+        Assert.Equal("Harbor Lights", m2.Title);
         Assert.Equal(6500, m2.ApproachLength);
         Assert.Equal(4, m2.Traffic!.CarsPerKm);
         Assert.Equal(1, m2.Police!.Presence);
