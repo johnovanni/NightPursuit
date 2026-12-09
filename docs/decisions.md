@@ -2284,7 +2284,14 @@ score in `nightpursuit.game` is kept, so the next start asks for the initials ag
 table is written (or storage is unavailable, where nothing is kept anyway) the pending score is removed. A pending
 score that no longer qualifies when the game starts (the table changed in another window) is dropped without asking.
 A practice link opened while a score is pending plays first; its TITLE then opens the initials, so a new game cannot
-overwrite the waiting score. *Cost to change:* small.
+overwrite the waiting score. When the store refuses a saved-game write (full), the rule is that a page closed afterwards
+never brings back a state better for the player than the truth: a refused pending score (game over, quit, all six done)
+and a refused MISSION FAILED save each remove the old value (removing works on a full store), so the ended game cannot
+return as CONTINUE GAME and the lost spare car cannot come back; the campaign is then not saved, as the notice "COULD NOT
+SAVE THE GAME: THE PHONE'S STORAGE IS FULL" says, and this visit plays on from memory. A refused MISSION COMPLETE save
+leaves the mission-start save, which is worse than the truth (that mission is played again) rather than losing the
+campaign. A new game's first save also removes the old value if refused (normally there is none). *Cost to change:*
+small (one flag per call in `PhoneFlow.ShowOutcome`).
 
 **D253. Notices follow Windows' rule.** As `ScreenFlow`: a problem raised by a tap that changes the screen shows on the
 next screen and is cleared at the change after; a settings-save failure shows at once on the settings screen. "SCORES

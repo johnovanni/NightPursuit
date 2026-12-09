@@ -640,6 +640,73 @@ public class PhoneFlowTests
         Assert.Equal("SCORE 03000   SPARE CARS 2", again.Model.Left[^1]);
     }
 
+    /// <summary>A saved mission-3 campaign continued and played, then storage starts refusing writes.</summary>
+    static (PhoneFlow Flow, MemoryPhoneStore Store) PlayingWithFullStorage()
+    {
+        var store = new MemoryPhoneStore();
+        Save(store, new SavedCampaign(2, 12345, 2));
+        var f = NewFlow(store);
+        f.Tap("start");
+        ToPlay(f);
+        store.FailWrites = true;
+        return (f, store);
+    }
+
+    [Fact]
+    public void GameOver_PendingSaveFails_EndedGameNeverComesBack()
+    {
+        var (f, store) = PlayingWithFullStorage();
+        Finish(f, RunState.GameOver, score: 20_000);
+        Assert.Equal("COULD NOT SAVE THE GAME: THE PHONE'S STORAGE IS FULL", f.Model.Notice);
+        Assert.Null(Saved(store));   // not the mission-3 save from before
+
+        var again = NewFlow(store);  // the page closed on GAME OVER and opened again
+        Assert.Equal(PhoneScreen.Title, again.Current);
+        Assert.Equal("START GAME", Button(again, "start").Text);
+
+        f.Tap("next");               // this session still takes the initials (kept in memory)
+        Assert.Equal(PhoneScreen.Initials, f.Current);
+        f.Tap("save");
+        Assert.Equal(" 1. AAA   20000   MISSION 3  NEW", f.Model.Lines[0].Text);
+    }
+
+    [Fact]
+    public void Quit_PendingSaveFails_EndedGameNeverComesBack()
+    {
+        var (f, store) = PlayingWithFullStorage();
+        f.Session!.Pause();
+        Step(f);
+        f.Tap("quit");
+        f.Tap("yes");
+        Assert.Equal("GAME ENDED", f.Model.Title);
+        Assert.Null(Saved(store));
+        Assert.Equal("START GAME", Button(NewFlow(store), "start").Text);
+    }
+
+    [Fact]
+    public void MissionFailed_SaveFails_ClearsSave_NoSpareCarBack()
+    {
+        var (f, store) = PlayingWithFullStorage();
+        Finish(f, RunState.Escaped, score: 13_000);
+        Assert.Equal("COULD NOT SAVE THE GAME: THE PHONE'S STORAGE IS FULL", f.Model.Notice);
+        Assert.Null(Saved(store));   // the old save would give the lost spare car back (D252)
+        Assert.Equal("START GAME", Button(NewFlow(store), "start").Text);
+        f.Tap("next");               // this session plays on: the same mission, one spare car fewer
+        Assert.Equal("SCORE 13000   SPARE CARS 1", f.Model.Left[^1]);
+    }
+
+    [Fact]
+    public void MissionComplete_SaveFails_KeepsTheMissionStartSave()
+    {
+        var (f, store) = PlayingWithFullStorage();
+        Finish(f, RunState.Completed, score: 13_000);
+        Assert.Equal("COULD NOT SAVE THE GAME: THE PHONE'S STORAGE IS FULL", f.Model.Notice);
+        // Never better than the truth: the mission just won is played again, rather than the campaign being lost (D252).
+        Assert.Equal(new SavedCampaign(2, 12345, 2), Saved(store));
+        f.Tap("next");
+        Assert.Equal("MISSION 4 OF 6", f.Model.Left[0]);   // this session goes on
+    }
+
     [Fact]
     public void Result_Failed_TryAgain_SameBriefing()
     {

@@ -223,7 +223,7 @@ public sealed class PhoneFlow
     void NewGame()
     {
         Game = new Game(Missions.Campaign, _feel, Settings.Game, practice: false, seed: 1, finales: Picker());
-        SaveCampaign(new SavedCampaign(0, Game.Score, Game.SpareCars));
+        SaveCampaign(new SavedCampaign(0, Game.Score, Game.SpareCars), clearIfRefused: true);   // nothing older may stay
         Go(PhoneScreen.Briefing);
     }
 
@@ -314,13 +314,15 @@ public sealed class PhoneFlow
             {
                 case GameStage.MissionComplete when g.MissionIndex + 1 < g.Missions.Count:
                     // As if NEXT MISSION had been tapped: Game has already added the bonus and any extra car.
-                    SaveCampaign(new SavedCampaign(g.MissionIndex + 1, g.Score, g.SpareCars));
+                    // If the write fails the mission-start save stays: worse than the truth (this mission again), never better.
+                    SaveCampaign(new SavedCampaign(g.MissionIndex + 1, g.Score, g.SpareCars), clearIfRefused: false);
                     break;
                 case GameStage.MissionComplete:
                     EndGame(g, finished: true);   // mission 6: the game is over once its result is left
                     break;
                 case GameStage.MissionFailed:
-                    SaveCampaign(new SavedCampaign(g.MissionIndex, g.Score, g.SpareCars));   // the spare car already taken
+                    // The spare car already taken. If the write fails the old save would give it back, so it goes (D252).
+                    SaveCampaign(new SavedCampaign(g.MissionIndex, g.Score, g.SpareCars), clearIfRefused: true);
                     break;
                 case GameStage.GameOver:
                     EndGame(g, finished: false);
@@ -330,10 +332,21 @@ public sealed class PhoneFlow
         Go(PhoneScreen.Result);
     }
 
-    void SaveCampaign(SavedCampaign c)
+    void SaveCampaign(SavedCampaign c, bool clearIfRefused)
     {
         SavedCampaign = c;
-        Post(_storage.SaveGame(c));
+        Post(SaveGame(c, clearIfRefused));
+    }
+
+    /// <summary>
+    /// Writes the saved game. When the store refuses it, <paramref name="clearIfRefused"/> removes the old value instead
+    /// (removing still works on a full store), so a closed page cannot bring back a state better than the truth.
+    /// </summary>
+    string? SaveGame(SavedGame g, bool clearIfRefused)
+    {
+        string? problem = _storage.SaveGame(g);
+        if (problem is not null && clearIfRefused) _storage.ClearGame();
+        return problem;
     }
 
     /// <summary>The game has ended: a qualifying score waits for its initials (saved and in memory); otherwise nothing is kept.</summary>
@@ -344,7 +357,9 @@ public sealed class PhoneFlow
         {
             Pending = new PendingScore(g.Score, g.MissionReached, finished);
             PendingFromLastGame = false;
-            Post(_storage.SaveGame(Pending));
+            // If the write fails, the ended game's last save must not come back as CONTINUE GAME: it is removed and the
+            // score waits in memory for its initials (D252).
+            Post(SaveGame(Pending, clearIfRefused: true));
         }
         else
         {
