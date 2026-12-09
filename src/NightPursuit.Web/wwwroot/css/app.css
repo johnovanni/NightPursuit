@@ -1,0 +1,249 @@
+/* The phone version of Night Pursuit: neon line art on black, held sideways. Where the controls go is decided by
+   PhoneLayout.Buttons (C#), not here: js/main.js sets their left, top, width and height. */
+
+:root {
+    --cyan: #00E5FF;
+    --cyan-dim: #0B5560;
+    --amber: #FFC13B;
+    --red: #FF3B3B;
+    --white: #EEF4FF;
+    --gray: #9AA8B8;
+    --panel: rgba(4, 8, 14, 0.72);
+    /* The same monospaced fonts the canvas text uses (render.js FONT_STACK). */
+    --font: Menlo, "Roboto Mono", "Droid Sans Mono", monospace;
+}
+
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    color: var(--cyan);
+    font-family: var(--font);
+    /* No scrolling, zooming, text selection or long-press menus: every touch is a game control. */
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+[hidden] { display: none !important; }
+
+/* The visible part of the page; main.js keeps it on window.visualViewport. */
+#stage {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+}
+
+#game {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+}
+
+/* ------------------------------------------------------------------ controls */
+
+#controls { position: absolute; inset: 0; pointer-events: none; }
+
+.ctl {
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+button {
+    font: bold 14px var(--font);
+    color: var(--cyan);
+    background: var(--panel);
+    border: 2px solid var(--cyan);
+    border-radius: 10px;
+    margin: 0;
+    padding: 0;
+    touch-action: none;
+    cursor: pointer;
+}
+
+button.ctl {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    overflow: hidden;
+    white-space: nowrap;
+    line-height: 1.1;
+}
+
+button.ctl.held { background: var(--cyan); color: #000; }
+
+#pause svg { width: 22px; height: 22px; fill: currentColor; }
+
+#switch .cap { font-size: 12px; font-weight: normal; color: var(--gray); }
+#switch.held .cap { color: #000; }
+
+#fire.dim { opacity: 0.45; border-style: dashed; }
+
+#guns { color: var(--amber); border-color: var(--amber); }
+#guns.held { background: var(--amber); color: #000; }
+#guns .heat {
+    display: block;
+    width: 70%;
+    height: 6px;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    overflow: hidden;
+}
+#guns .heat > span { display: block; height: 100%; width: 0; background: currentColor; }
+#guns.locked { color: var(--red); border-color: var(--red); }
+#guns.locked.held { background: var(--panel); color: var(--red); }
+
+#gauge {
+    pointer-events: none;   /* shows what the phone reads; takes no touches */
+    border: 1px solid var(--cyan-dim);
+    border-radius: 8px;
+    background: var(--panel);
+}
+#gaugeCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+/* ------------------------------------------------------------------ screens */
+
+.screen {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 24px;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.78);
+    overflow-y: auto;
+}
+
+.screen .title { font-size: 26px; font-weight: bold; letter-spacing: 0.25em; color: var(--white); }
+.screen .sub { font-size: 13px; letter-spacing: 0.2em; color: var(--gray); margin-top: -6px; }
+.screen .big { font-size: 17px; font-weight: bold; line-height: 1.35; max-width: 40em; color: var(--cyan); }
+.screen .note { font-size: 13px; line-height: 1.4; max-width: 46em; color: var(--amber); white-space: pre-line; }
+.screen .note:empty { display: none; }
+.screen .note.bad { color: var(--red); }
+
+#start { background: rgba(0, 0, 0, 0.88); cursor: pointer; }
+
+.menu { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.screen button { min-width: 140px; min-height: 48px; padding: 0 16px; font-size: 16px; letter-spacing: 0.08em; }
+.screen button:active { background: var(--cyan); color: #000; }
+.screen button:disabled { opacity: 0.4; border-style: dashed; }
+
+#resultLines { margin: 0; font: 14px/1.4 var(--font); color: var(--white); text-align: left; }
+
+/* ------------------------------------------------------------------ readouts for testing */
+
+#simNote {
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    transform: translateX(-50%);
+    z-index: 4;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: var(--amber);
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--amber);
+    border-radius: 6px;
+    white-space: pre;
+    pointer-events: none;
+}
+
+#stats {
+    position: absolute;
+    left: 50%;
+    top: 34%;
+    transform: translateX(-50%);
+    z-index: 6;   /* over the screens too, so the numbers can be read in every state */
+    padding: 4px 8px;
+    font: 12px/1.35 var(--font);
+    color: var(--white);
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--gray);
+    border-radius: 6px;
+    white-space: pre;
+    pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ page states */
+
+/* Shown only when the phone is upright. */
+#rotate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1.4;
+    background: #000;
+    flex-direction: column;
+    gap: 18px;
+}
+#rotate .hint { font-size: 15px; font-weight: normal; color: var(--amber); max-width: 30em; }
+body.portrait #rotate { display: flex; }
+
+#loading {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-size: 28px;
+    font-weight: bold;
+    letter-spacing: 0.25em;
+    color: var(--white);
+    background: #000;
+}
+#loading span { font-size: 14px; font-weight: normal; letter-spacing: 0.1em; color: var(--gray); max-width: 80vw; text-align: center; overflow-wrap: anywhere; }
+#loading.failed span { color: var(--red); }
+#loading .reload { display: none; min-width: 140px; min-height: 48px; padding: 0 16px; font-size: 16px; letter-spacing: 0.08em; }
+#loading.failed .reload { display: block; }
+#loading .reload:active { background: var(--cyan); color: #000; }
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    padding: 12px;
+    font-size: 14px;
+    background: #400;
+    color: #fff;
+}
+#blazor-error-ui .reload {
+    display: inline-block;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    line-height: 44px;
+    text-align: center;
+    color: var(--amber);
+}

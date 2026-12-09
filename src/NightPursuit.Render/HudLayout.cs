@@ -16,21 +16,43 @@ public sealed class HudLayout
     public double HalfWidth { get; private set; }
     /// <summary>Scale relative to 1280x720: the smaller of the two axis ratios, kept within a sane range.</summary>
     public double K { get; private set; } = 1;
+    /// <summary>
+    /// The screen's pixels per DIP as the host passed it, kept for the host's own use. It changes nothing here: text is
+    /// measured and drawn by the drawing surface, which knows its own screen.
+    /// </summary>
     public double Dpi { get; private set; } = 1;
     /// <summary>The text-size setting's scale (1, 1.25 or 1.5). Text and everything that holds text grows with it; at 1 nothing moves.</summary>
     public double TextScale { get; set; } = 1;
+    /// <summary>Which parts of the HUD are shown, and where (the frame's <see cref="FrameState.Profile"/>).</summary>
+    public HudProfile Profile { get; set; } = HudProfile.Windows;
+    /// <summary>The rear-view mirror's size against its usual one: 1 on Windows; smaller on a phone where it would meet the readouts.</summary>
+    public double MirrorScale { get; set; } = 1;
     /// <summary>Screen row of the top of the hood.</summary>
     public double HoodTop => Height * 0.86;
+    /// <summary>Where the top-right readouts end on the right: the screen's right edge, less the profile's inset.</summary>
+    public double ReadoutsRight => Width - Profile.ReadoutsInset;
+
+    /// <summary>The scale <see cref="K"/> for a screen <paramref name="width"/> by <paramref name="height"/> pixels.</summary>
+    public static double ScaleFor(double width, double height) => Math.Clamp(Math.Min(width / 1280, height / 720), 0.4, 2.5);
 
     /// <summary>Starts a frame: <paramref name="surface"/> is what this frame draws on, and what <see cref="TextWidth"/> measures with.</summary>
     public void Begin(IDrawingContext surface, double width, double height, double dpi)
     {
         _surface = surface;
+        Resize(width, height);
+        Dpi = dpi > 0 ? dpi : 1;
+    }
+
+    /// <summary>Ends a frame: lets go of its drawing surface, so nothing keeps it alive and nothing measures with it later.</summary>
+    public void End() => _surface = null;
+
+    /// <summary>Sets the screen size and scale without a surface (for layout sums that measure no text).</summary>
+    internal void Resize(double width, double height)
+    {
         Width = width;
         Height = height;
         HalfWidth = width / 2;
-        K = Math.Clamp(Math.Min(width / 1280, height / 720), 0.4, 2.5);
-        Dpi = dpi > 0 ? dpi : 1;
+        K = ScaleFor(width, height);
     }
 
     /// <summary>A length in pixels at the current scale.</summary>
@@ -55,9 +77,9 @@ public sealed class HudLayout
         dc.DrawText(s, new Point(x + dx, y), style);
     }
 
-    /// <summary>How wide <see cref="Text"/> would draw <paramref name="s"/>, in pixels.</summary>
+    /// <summary>How wide <see cref="Text"/> would draw <paramref name="s"/>, in pixels. Only between <see cref="Begin"/> and <see cref="End"/>.</summary>
     public double TextWidth(string s, double size, bool bold = false, bool scaled = true) =>
-        (_surface ?? throw new InvalidOperationException("Call Begin before measuring text."))
+        (_surface ?? throw new InvalidOperationException("Text is only measured while a frame is being drawn (between Begin and End)."))
             .MeasureText(s, Style(size, bold, scaled, Brushes.White)).WidthIncludingTrailingWhitespace;
 
     /// <summary>The text style <see cref="Text"/> draws in: never below 8 pixels, at the screen's pixels per DIP.</summary>

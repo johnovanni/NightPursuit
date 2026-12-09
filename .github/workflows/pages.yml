@@ -1,0 +1,68 @@
+name: Phone version (GitHub Pages)
+
+# Publishes the phone version of Night Pursuit (src/NightPursuit.Web, the Proving Ground with tilt controls) to
+# https://johnovanni.github.io/NightPursuit/ whenever the game, the shared renderer, the phone code, the web app
+# or the missions change on main.
+# Requires the repository's Pages source to be "GitHub Actions": turn that on BEFORE the first push that runs this
+# workflow, or its first deploy fails and needs "Run workflow" once Pages is on.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/NightPursuit.Core/**'
+      - 'src/NightPursuit.Render/**'
+      - 'src/NightPursuit.Phone/**'
+      - 'src/NightPursuit.Web/**'
+      - 'content/missions/**'
+      - 'Directory.Build.props'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test the phone code
+        run: dotnet test tests/NightPursuit.Phone.Tests -c Release
+
+      - name: Publish
+        run: dotnet publish src/NightPursuit.Web -c Release -o publish
+
+      - name: Prepare for GitHub Pages
+        run: |
+          # The site lives under /NightPursuit/, not at the root. (index.html is in publish/wwwroot.)
+          sed -i 's|<base href="/" />|<base href="/NightPursuit/" />|' publish/wwwroot/index.html
+          grep -q '<base href="/NightPursuit/" />' publish/wwwroot/index.html
+          # Serve the _framework folder as-is (GitHub Pages' Jekyll would hide folders starting with "_").
+          touch publish/wwwroot/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

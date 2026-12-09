@@ -1,0 +1,459 @@
+// The phone version of Night Pursuit: the page around the game. The game runs in C# (GameInterop.cs); each animation
+// frame this passes it the time, the tilt and GUNS, and replays the drawing it records on the canvas (render.js).
+
+// Program.cs imports this module as main.js?v=<the build's version>; the other modules are imported with the same ?v=, so
+// a phone never runs this build's game with a module from its cache of an older build (D238). (Each module imports the
+// others the same way, so there is one copy of each.)
+const V = new URL(import.meta.url).search;
+const [{ replay }, { motion, reading, sim, touchButton, wireSimKeys }, { initScreens, wireFinaleSkip },
+    { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats }] = await Promise.all(
+    ['render', 'controls', 'screens', 'stats'].map(name => import(`./${name}.js${V}`)));
+
+const el = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const DPR_CAP = 2;
+const GLOWS = { full: 0, nohalo: 1, light: 2 };
+const GLOW_NAMES = ['FULL', 'NO HALO', 'LIGHT'];
+
+let game;                                   // exports.NightPursuit.Web.GameInterop
+let canvas, ctx, gaugeCanvas, gaugeCtx;
+const view = { w: 0, h: 0, dpr: 1, left: 0, top: 0 };
+let screens;
+let started = false;                        // the first start tap has been made
+let glow = 0;
+let lastTime = null;
+let failed = false;
+const buttons = {};                         // pause, switch, fire, guns: touchButton()s
+const CONTROL_IDS = ['pause', 'switch', 'fire', 'guns', 'gauge'];
+const shown = { switch: null, fire: null, ready: null, heat: null, locked: null };
+
+// FrameReport (C#): what the numbers game.Frame returns are. Change the two together.
+const R = { State: 0, WheelDeg: 1, PitchDeg: 2, Steer: 3, Gas: 4, Brake: 5, FireReady: 6, GunHeat: 7, GunsLocked: 8, UpdateMs: 9, DrawMs: 10, LabelsVersion: 11 };
+const MAX_FRAME_SECONDS = 0.25;            // as Core's stall cap
+let latest = null;                          // the latest FrameReport
+const labels = { version: -1, sw: '', fire: '' };   // SWITCH's and FIRE's labels, fetched when their version changes
+let frameStrings = [];                      // the latest string table (C# sends it only when it changes)
+const replayed = { ops: 0, ms: 0, numbers: 0 };   // the latest replay, for ?stats
+
+export function start() {
+    init().catch(err => {
+        console.error(err);
+        el('loading').classList.add('failed');
+        el('loadingText').textContent = `COULD NOT START: ${err?.message ?? err}`;
+    });
+}
+
+async function init() {
+    const { getAssemblyExports } = await globalThis.getDotnetRuntime(0);
+    const exports = await getAssemblyExports('NightPursuit.Web.dll');
+    game = exports.NightPursuit.Web.GameInterop;
+
+    canvas = el('game');
+    ctx = canvas.getContext('2d', { alpha: false });
+    gaugeCanvas = el('gaugeCanvas');
+    gaugeCtx = gaugeCanvas.getContext('2d');
+
+    glow = GLOWS[params.get('glow')] ?? 0;
+    game.SetGlow(glow);
+
+    preventPageZoom();
+    wireControls();
+    screens = initScreens({ game, onStarted, clearHeld });
+    wireFinaleSkip(el('stage'), game);
+    wireSimKeys(showSim);
+    showSim();
+    showStats();
+
+    fit();
+    window.addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('scroll', fit);
+    screen.orientation?.addEventListener?.('change', fit);
+
+    // Switching to another app, locking the phone or leaving the page pauses the game (and RESUME then goes through the
+    // hold screen: screens.js). Coming back asks again for the screen to stay on (the browser lets go of it when hidden).
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pauseFor('hidden');
+        else wake.failed = false;
+    });
+    window.addEventListener('pagehide', () => pauseFor('hidden'));
+    // A tap is the surest moment to ask for the screen to stay on (a browser may want one): the start tap, and any tap
+    // (RESUME, PLAY AGAIN…) that leaves the game wanting it. Runs after the tapped button's own handler.
+    document.addEventListener('click', e => {
+        if (wantAwake() || (e.target instanceof Element && e.target.closest('#start'))) keepAwake();
+    });
+
+    window.nightLayoutCheck = () => layoutCheck({ game, view, controlIds: CONTROL_IDS, refreshLabels });
+    if (statsOn) {
+        window.nightBench = (frames, frozen) => {
+            benching = true;
+            try { return bench(frames, step, () => { lastTime = null; }, !!frozen); } finally { benching = false; }
+        };
+        window.nightStatsReset = resetStats;
+        window.nightStatsSummary = statsSummary;
+    }
+    if (typeof game.ForceStateForDiagnostics === 'function')   // DEBUG builds only
+        window.nightForce = which => game.ForceStateForDiagnostics(which);
+
+    el('loading').hidden = true;
+    requestAnimationFrame(frame);
+}
+
+function onStarted() {
+    started = true;
+    game.Resume();
+    el('controls').hidden = false;
+}
+
+// ------------------------------------------------------------------ keeping the screen on
+
+// Steering is by tilt alone, so no touch resets the phone's idle timer: without a wake lock the screen dims and locks
+// mid-race (after 30 s with Low Power Mode). The screen is kept on from the start tap for as long as the game runs or the
+// hold screen is up; on the pause menu and the result the phone's own auto-lock applies again (D239). Browsers without
+// the Screen Wake Lock API, or that refuse it, just keep their auto-lock: nothing is shown as an error.
+const wake = { lock: null, pending: false, failed: false, wanted: false };
+
+function wantAwake() {
+    if (document.hidden) return false;
+    if (!started) return screens?.asking ?? false;   // the start tap, while it waits for the motion sensor
+    return el('pauseMenu').hidden && el('result').hidden;
+}
+
+async function keepAwake() {
+    if (!navigator.wakeLock || wake.lock || wake.pending) return;
+    wake.pending = true;
+    try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (failed) { lock.release().catch(() => { /* already released */ }); return; }   // the game stopped meanwhile
+        lock.addEventListener('release', () => { if (wake.lock === lock) wake.lock = null; });   // also when hidden
+        wake.lock = lock;
+        wake.failed = false;
+    } catch {
+        wake.failed = true;   // asked again on the next change of want, tap, or return to the page
+    } finally {
+        wake.pending = false;
+    }
+}
+
+/** Each frame: asks for the wake lock when it is wanted and not held, lets it go when it is not wanted. */
+function syncAwake() {
+    const want = wantAwake();
+    if (want !== wake.wanted) {
+        wake.wanted = want;
+        wake.failed = false;
+    }
+    if (want) {
+        if (!wake.lock && !wake.failed) keepAwake();
+    } else if (wake.lock) {
+        const lock = wake.lock;
+        wake.lock = null;
+        lock.release().catch(() => { /* already released */ });
+    }
+}
+
+const awakeText = () => !navigator.wakeLock ? 'NOT SUPPORTED' : wake.lock ? 'KEPT ON' : wake.failed ? 'REFUSED' : 'NOT KEPT ON';
+
+// ------------------------------------------------------------------ motion readings stopping
+
+// While playing, motion readings arrive about 60 times a second. If none has come for STALL_MS (the browser stopped
+// sending them), play pauses and says so; RESUME then goes through the hold screen, which asks for motion again.
+const STALL_MS = 1000;
+const stall = { events: -1, since: 0 };
+let benching = false;   // nightBench runs frames back to back, with no time for readings to arrive
+
+function checkMotion(live) {
+    if (!live || sim.on || benching) {
+        stall.events = -1;
+        return;
+    }
+    const now = performance.now();
+    if (motion.events !== stall.events) {
+        stall.events = motion.events;
+        stall.since = now;
+    } else if (now - stall.since >= STALL_MS) {
+        stall.events = -1;
+        pauseFor('stalled');
+    }
+}
+
+function pauseFor(reason) {
+    if (started) screens.pause(reason);
+    else clearHeld();
+}
+
+function clearHeld() {
+    for (const b of Object.values(buttons)) b.clear();
+}
+
+// ------------------------------------------------------------------ controls
+
+function wireControls() {
+    buttons.pause = touchButton(el('pause'), { press: () => pauseFor('button') });
+    buttons.switch = touchButton(el('switch'), { press: () => game.Switch() });
+    buttons.fire = touchButton(el('fire'), { press: () => game.FireSelected() });
+    buttons.guns = touchButton(el('guns'), { hold: true });
+
+    // With ?tilt=sim, keys stand in for the buttons too: Space holds GUNS, S switches, F fires, P pauses.
+    if (sim.on) {
+        const keyGuns = { down: false };
+        buttons.keys = { clear: () => { keyGuns.down = false; } };
+        window.addEventListener('keydown', e => {
+            if (e.repeat) return;
+            if (!started || screens.holding) return;   // not behind the start or RECENTRE screen (the arrows still turn the phone there)
+            if (e.key === ' ') keyGuns.down = true;
+            else if (e.key === 's' || e.key === 'S') game.Switch();
+            else if (e.key === 'f' || e.key === 'F') game.FireSelected();
+            else if (e.key === 'p' || e.key === 'P') pauseFor('button');
+            else return;
+            e.preventDefault();
+        });
+        window.addEventListener('keyup', e => { if (e.key === ' ') keyGuns.down = false; });
+        buttons.keys.held = () => keyGuns.down;
+    }
+}
+
+const gunsHeld = () => buttons.guns.held || (buttons.keys?.held?.() ?? false);
+
+function showSim() {
+    const note = el('simNote');
+    note.hidden = !sim.on;
+    if (!sim.on) return;
+    const deg = v => (v > 0 ? '+' : '') + v + '°';
+    note.textContent = `SIM TILT  WHEEL ${deg(sim.wheel)}  PITCH ${deg(sim.pitch)}`;
+    note.title = "Arrow keys: wheel and pitch 20° a press; C centres. Space holds GUNS; S switches, F fires, P pauses.";
+}
+
+/**
+ * Keeps the browser from zooming or scrolling the page: iPhone Safari ignores "user-scalable=no", and a quick second tap
+ * on a button would zoom the page in. Double taps, pinches and Safari's gesture events are cancelled; if the page does end
+ * up zoomed, the zoom is undone. (As the PlatoEmpire phone version.)
+ */
+function preventPageZoom() {
+    const opts = { passive: false };
+    document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, opts);
+    document.addEventListener('touchmove', e => e.preventDefault(), opts);
+    // The second tap of a double tap is cancelled only where nothing is meant to be tapped: cancelling a touchend also
+    // cancels its click, so on a button or the start screen a quick tap after another (even another finger's) must stay.
+    let lastEnd = 0;
+    document.addEventListener('touchend', e => {
+        const now = performance.now();
+        const tappable = e.target instanceof Element && e.target.closest('button, #start');
+        if (!tappable && now - lastEnd < 400) e.preventDefault();
+        lastEnd = now;
+    }, opts);
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, e => e.preventDefault(), opts);
+    document.addEventListener('dblclick', e => e.preventDefault(), opts);
+
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const meta = document.querySelector('meta[name=viewport]');
+    const content = meta.content;
+    let resetting = false;
+    vv.addEventListener('resize', () => {
+        if (Math.abs(vv.scale - 1) <= 0.01 || resetting) return;
+        resetting = true;   // changing the viewport tag makes Safari apply initial-scale=1 again
+        meta.content = content.replace('initial-scale=1', 'initial-scale=1.0001');
+        setTimeout(() => { meta.content = content; resetting = false; }, 50);
+    });
+}
+
+// ------------------------------------------------------------------ layout
+
+/** Sizes the stage and canvas to the visible part of the page and places the controls where PhoneLayout says. */
+function fit() {
+    const vv = window.visualViewport;
+    let w, h, left = 0, top = 0;
+    if (vv && Math.abs(vv.scale - 1) <= 0.01) {
+        w = vv.width;
+        h = vv.height;
+        left = vv.offsetLeft;
+        top = vv.offsetTop;
+    } else {   // zoomed (being undone): the layout viewport
+        w = document.documentElement.clientWidth;
+        h = document.documentElement.clientHeight;
+    }
+    w = Math.floor(w);
+    h = Math.floor(h);
+    const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+    if (w === view.w && h === view.h && dpr === view.dpr && left === view.left && top === view.top) return;
+    Object.assign(view, { w, h, dpr, left, top });
+
+    const stage = el('stage').style;
+    stage.left = `${left}px`;
+    stage.top = `${top}px`;
+    stage.width = `${w}px`;
+    stage.height = `${h}px`;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+
+    const portrait = h > w;
+    document.body.classList.toggle('portrait', portrait);
+    if (portrait) pauseFor('portrait');
+
+    const rects = game.Buttons(w, h), names = game.ButtonNames();
+    const size = {};
+    for (let k = 0; k < names.length; k++) {
+        const [x, y, bw, bh] = [rects[4 * k], rects[4 * k + 1], rects[4 * k + 2], rects[4 * k + 3]];
+        size[names[k]] = { w: bw, h: bh };
+        const s = el(names[k]).style;
+        s.left = `${x}px`;
+        s.top = `${y}px`;
+        s.width = `${bw}px`;
+        s.height = `${bh}px`;
+    }
+    // Label sizes from the button widths: "DROP CALTROPS" (13 characters of 0.6 em) and "GUNS LOCKED" (11) must fit.
+    const px = (id, chars) => Math.max(12, Math.min(16, Math.floor((size[id].w - 12) / (chars * 0.6))));
+    el('switch').style.fontSize = `${px('switch', 13)}px`;
+    el('fire').style.fontSize = `${px('fire', 13)}px`;
+    el('guns').style.fontSize = `${px('guns', 11)}px`;
+
+    gaugeCanvas.width = Math.max(1, Math.round(size.gauge.w * dpr));
+    gaugeCanvas.height = Math.max(1, Math.round(size.gauge.h * dpr));
+}
+
+// ------------------------------------------------------------------ each frame
+
+function frame(t) {
+    requestAnimationFrame(frame);
+    step(t);
+}
+
+/** One frame of the page: run the game (which has replayFrame draw it), update the controls and overlays. */
+function step(t) {
+    if (failed) return;
+    try {
+        // Seconds since the last frame, capped as Core caps a stall, so the effects never get more than the game does.
+        const seconds = lastTime === null ? 0 : Math.min(MAX_FRAME_SECONDS, Math.max(0, (t - lastTime) / 1000));
+        lastTime = t;
+        if (window.visualViewport && (Math.floor(window.visualViewport.width) !== view.w || Math.floor(window.visualViewport.height) !== view.h)) fit();
+
+        // Behind the start screen and the RECENTRE screen, and while upright, the road stands still.
+        const live = started && !screens.holding && !document.body.classList.contains('portrait');
+        checkMotion(live);
+        const r = reading();
+        const f0 = performance.now();
+        const report = game.Frame(live ? seconds : 0, r.ax, r.ay, r.az, r.angle, live && gunsHeld(), view.w, view.h);
+        if (report[R.LabelsVersion] !== labels.version) {
+            const [sw, fire] = game.Labels();
+            Object.assign(labels, { version: report[R.LabelsVersion], sw, fire });
+        }
+        const callsMs = performance.now() - f0;
+        latest = report;
+
+        const tilt = [report[R.WheelDeg], report[R.PitchDeg], report[R.Steer], report[R.Gas], report[R.Brake]];
+        refreshButtons(report);
+        if (!el('controls').hidden) drawGauge(tilt);
+        screens.update(report[R.State]);
+        syncAwake();
+        if (statsOn) {
+            const updateMs = report[R.UpdateMs], drawMs = report[R.DrawMs];
+            updateStats(t, {
+                updateMs, drawMs, replayMs: replayed.ms, interopMs: callsMs - updateMs - drawMs - replayed.ms,
+                frameMs: performance.now() - f0, ops: replayed.ops, numbers: replayed.numbers,
+                w: view.w, h: view.h, dpr: view.dpr, glow: GLOW_NAMES[glow], motion: reading(), tilt, awake: awakeText(),
+            });
+        }
+    } catch (err) {
+        failed = true;
+        console.error(err);
+        el('loading').hidden = false;
+        el('loading').classList.add('failed');
+        el('loadingText').textContent = `THE GAME STOPPED: ${err?.message ?? err}`;   // with RELOAD (index.html)
+        wake.lock?.release().catch(() => { /* already released */ });   // no more frames to let it go
+        wake.lock = null;
+    }
+}
+
+/**
+ * Replays the frame the game just recorded (called from C#, GameInterop.ReplayFrame, inside game.Frame).
+ * @param memory the recorder's numbers as a .NET Span: read in place through a Float64Array view of WebAssembly memory,
+ *   valid only during this call (nothing here calls back into .NET, so the memory cannot move or grow meanwhile)
+ * @param {string[]|null} strings the frame's string table, or null when it is the same as the previous frame's
+ */
+export function replayFrame(memory, strings) {
+    if (strings) frameStrings = strings;
+    // _unsafe_create_view is the runtime's no-copy view; slice() (one copy) is the fallback should it ever go away
+    // or throw. The view is valid only during this call (see above), so it is never kept.
+    let d;
+    try {
+        d = typeof memory._unsafe_create_view === 'function' ? memory._unsafe_create_view() : memory.slice();
+    } catch {
+        d = memory.slice();
+    }
+    const t0 = performance.now();
+    replayed.ops = replay(ctx, d, frameStrings, view.dpr);
+    replayed.ms = performance.now() - t0;
+    replayed.numbers = d.length;
+}
+
+/** SWITCH and FIRE labels, FIRE dimmed when not ready, the guns' heat and LOCKED. DOM writes only on a change. */
+function refreshButtons(report) {
+    if (!report) return;
+    const ready = report[R.FireReady] === 1, heat = Math.round(report[R.GunHeat] * 100), locked = report[R.GunsLocked] === 1;
+    if (labels.sw !== shown.switch) el('switchLabel').textContent = shown.switch = labels.sw;
+    if (labels.fire !== shown.fire) el('fireLabel').textContent = shown.fire = labels.fire;
+    if (ready !== shown.ready) el('fire').classList.toggle('dim', !(shown.ready = ready));
+    if (heat !== shown.heat) el('gunsHeat').style.width = `${(shown.heat = heat)}%`;
+    if (locked !== shown.locked) {
+        shown.locked = locked;
+        el('guns').classList.toggle('locked', locked);
+        el('gunsLabel').textContent = locked ? 'GUNS LOCKED' : 'GUNS';
+    }
+}
+
+/** After the layout check has written sample labels: write the real ones again. */
+function refreshLabels() {
+    for (const k of Object.keys(shown)) shown[k] = null;
+    refreshButtons(latest);
+}
+
+/** The tilt gauge: the wheel's turn on an arc (marks at full lock, 30°) and a gas (up) / brake (down) bar. */
+function drawGauge(tilt) {
+    const c = gaugeCtx, W = gaugeCanvas.width, H = gaugeCanvas.height, d = view.dpr;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, W, H);
+    c.setTransform(d, 0, 0, d, 0, 0);
+    const w = W / d, h = H / d;
+    const [wheel, , steer, gas, brake] = tilt;
+
+    // The wheel: a half ring at the left, the needle at the wheel's angle (shown up to 90°).
+    const barW = Math.max(8, w * 0.18), ringW = w - barW - 6;
+    const r = Math.min(ringW / 2 - 3, h * 0.62), cx = 3 + ringW / 2, cy = h / 2 + r * 0.45;
+    if (!(r > 2)) return;
+    c.lineCap = 'round';
+    c.lineWidth = 2;
+    c.strokeStyle = 'rgba(0,229,255,0.35)';
+    c.beginPath();
+    c.arc(cx, cy, r, Math.PI, 2 * Math.PI);
+    c.stroke();
+    c.strokeStyle = 'rgba(0,229,255,0.6)';
+    for (const a of [-30, 30]) {   // full lock
+        const rad = (a - 90) * Math.PI / 180;
+        c.beginPath();
+        c.moveTo(cx + Math.cos(rad) * (r - 4), cy + Math.sin(rad) * (r - 4));
+        c.lineTo(cx + Math.cos(rad) * (r + 3), cy + Math.sin(rad) * (r + 3));
+        c.stroke();
+    }
+    const shownWheel = Math.max(-90, Math.min(90, wheel || 0));
+    const rad = (shownWheel - 90) * Math.PI / 180;
+    c.lineWidth = 3;
+    c.strokeStyle = Math.abs(steer) > 0.001 ? '#00E5FF' : '#9AA8B8';
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r);
+    c.stroke();
+
+    // The pedals: a bar at the right, gas up from the middle (green), brake down (red).
+    const bx = w - barW - 3, by = 4, bh = h - 8, mid = by + bh / 2;
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(154,168,184,0.7)';
+    c.strokeRect(bx + 0.5, by + 0.5, barW - 1, bh - 1);
+    c.fillStyle = '#39FF88';
+    if (gas > 0) c.fillRect(bx + 2, mid - (bh / 2 - 2) * gas, barW - 4, (bh / 2 - 2) * gas);
+    c.fillStyle = '#FF3B3B';
+    if (brake > 0) c.fillRect(bx + 2, mid, barW - 4, (bh / 2 - 2) * brake);
+    c.fillStyle = 'rgba(154,168,184,0.9)';
+    c.fillRect(bx, mid - 0.5, barW, 1);
+}

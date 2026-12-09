@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <!-- No viewport-fit=cover: the page stays out of the notch and the rounded corners; js/main.js sizes everything from
+         window.visualViewport. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Night Pursuit" />
+    <title>Night Pursuit</title>
+    <base href="/" />
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+
+<body>
+    <!-- The phone version of Night Pursuit: the Proving Ground. Everything is laid out by js/main.js inside #stage,
+         which covers the visible part of the page (visualViewport). -->
+    <div id="stage">
+        <canvas id="game"></canvas>
+
+        <!-- The controls; js/main.js places them where PhoneLayout.Buttons says. -->
+        <div id="controls" hidden>
+            <button id="pause" class="ctl" aria-label="Pause">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" /><rect x="11.5" y="4" width="3.5" height="12" /></svg>
+            </button>
+            <button id="switch" class="ctl"><span class="cap">SWITCH</span><span class="label" id="switchLabel">OIL ×5</span></button>
+            <button id="fire" class="ctl"><span class="label" id="fireLabel">DROP OIL</span></button>
+            <button id="guns" class="ctl">
+                <span class="label" id="gunsLabel">GUNS</span>
+                <span class="heat"><span id="gunsHeat"></span></span>
+            </button>
+            <div id="gauge" class="ctl" aria-label="Tilt gauge"><canvas id="gaugeCanvas"></canvas></div>
+        </div>
+
+        <!-- The start screen: also shown for RECENTRE. -->
+        <div id="start" class="screen" hidden>
+            <div class="title">NIGHT PURSUIT</div>
+            <div class="sub">THE PROVING GROUND</div>
+            <div id="startText" class="big">HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO START</div>
+            <div id="startNote" class="note"></div>
+        </div>
+
+        <div id="pauseMenu" class="screen" hidden>
+            <div class="title">PAUSED</div>
+            <div id="pauseNote" class="note"></div>
+            <div class="menu">
+                <button id="resume">RESUME</button>
+                <button id="recentre">RECENTRE</button>
+                <button id="restart">RESTART</button>
+            </div>
+            <div id="restartNote" class="note"></div>
+        </div>
+
+        <div id="result" class="screen" hidden>
+            <div id="resultTitle" class="title"></div>
+            <pre id="resultLines"></pre>
+            <button id="again">PLAY AGAIN</button>
+        </div>
+
+        <div id="simNote" hidden></div>
+        <div id="stats" hidden></div>
+    </div>
+
+    <div id="rotate">
+        <div>TURN YOUR PHONE SIDEWAYS TO PLAY.</div>
+        <div class="hint">IF THE PICTURE DOES NOT TURN, SWITCH OFF PORTRAIT ORIENTATION LOCK IN CONTROL CENTER.</div>
+    </div>
+    <!-- "COULD NOT START" and "THE GAME STOPPED" (js/main.js) show RELOAD: a home-screen app has no reload of its own.
+         It is wired here, not in main.js, so it works even when main.js could not be loaded. -->
+    <div id="loading">NIGHT PURSUIT<span id="loadingText">LOADING…</span><button id="reloadButton" class="reload" onclick="location.reload()">RELOAD</button></div>
+
+    <div id="blazor-error-ui">
+        SOMETHING WENT WRONG. <a href="" class="reload" onclick="location.reload(); return false;">RELOAD</a>
+    </div>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>

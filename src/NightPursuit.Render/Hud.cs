@@ -39,9 +39,10 @@ internal static class Hud
         double k = l.K, hw = l.HalfWidth, top = l.HoodTop;
         var scheme = w.Scheme;
 
-        double mph = Units.MsToMph(p.Speed);
-        l.Text(dc, $"{mph:0}", hw + 8 * k, top + 6 * k, 40, Neon.TextAmber, TextAlignment.Right, true);
-        l.Text(dc, "MPH", hw + 16 * k, top + l.T(26), 15, Neon.TextGray);
+        double mph = Units.MsToMph(p.Speed), speedX = SpeedX(l);
+        l.Text(dc, $"{mph:0}", speedX + 8 * k, top + 6 * k, 40, Neon.TextAmber, TextAlignment.Right, true);
+        l.Text(dc, "MPH", speedX + 16 * k, top + l.T(26), 15, Neon.TextGray);
+        if (!l.Profile.ShowDrivingDetail) return;   // the phone: its tilt gauge shows the pedals and the steering
 
         // Speed bar with the target marker.
         var bar = new Rect(hw - 170 * k, l.Height - 24 * k, 340 * k, 9 * k);
@@ -93,7 +94,10 @@ internal static class Hud
         l.Text(dc, label, r.X + r.Width / 2, r.Bottom + 1 * l.K, 13, Neon.TextGray, TextAlignment.Center);
     }
 
-    /// <summary>Top left: which throttle control is active and its help lines, then the platform's hint (<see cref="ControlLabels.HudHint"/>), if it has one.</summary>
+    /// <summary>
+    /// Top left: which throttle control is active and its help lines (or the platform's own <see cref="ControlLabels.ControlLines"/>,
+    /// when it has them), then the platform's hint (<see cref="ControlLabels.HudHint"/>), if it has one.
+    /// </summary>
     static void DrawControls(IDrawingContext dc, HudLayout l, MissionRun run, ControlLabels labels)
     {
         var w = run.World;
@@ -102,24 +106,75 @@ internal static class Hud
         double limit = Mirror.Bounds(l).Left - 10 * k;
         if (BossBar.Showing(run) is not null) limit = Math.Min(limit, BossBar.PanelBounds(l).Left - 6 * k);
         double room = limit - x;
-        string title = $"CONTROL  {w.Scheme.Name}";
+        var own = labels.ControlLines is { Count: > 0 } c ? c : null;   // the phone names no keys
+        string title = own is null ? $"CONTROL  {w.Scheme.Name}" : own[0];
+        IEnumerable<string> lines = own is null ? w.Scheme.HelpLines : own.Skip(1);
         l.Text(dc, title, x, y, l.FitSize(title, 18, room, true), Neon.TextCyan, bold: true);
         y += l.T(26);
         double lineSize = 13.5;   // one size for all the lines, the largest at which the longest still fits
-        foreach (var line in w.Scheme.HelpLines) lineSize = Math.Min(lineSize, l.FitSize(line, 13.5, room));
-        foreach (var line in w.Scheme.HelpLines) { l.Text(dc, line, x, y, lineSize, Neon.TextGray); y += l.T(18); }
+        foreach (var line in lines) lineSize = Math.Min(lineSize, l.FitSize(line, 13.5, room));
+        foreach (var line in lines) { l.Text(dc, line, x, y, lineSize, Neon.TextGray); y += l.T(18); }
         if (labels.HudHint is { } hint) l.Text(dc, hint, x, y + l.T(4), 13, Neon.TextGray);
     }
 
     /// <summary>Screen rectangle covered by the top-right readouts (score, armor, spare cars, boss or distance, no-grip and puncture timers, the heat meter), so scenery can keep clear of it.</summary>
     public static Rect ReadoutBounds(HudLayout l) =>
-        new(l.Width - l.T(290), 0, l.T(290), l.T(200));
+        new(l.ReadoutsRight - l.T(290), 0, l.T(290), l.T(200));
+
+    /// <summary>
+    /// The driving readouts on the hood, from the top of the hood to the bottom edge: the speed and "MPH" (as wide as three
+    /// digits), and with <see cref="HudProfile.ShowDrivingDetail"/> also the pedal bars, the speed bar and the steering bar
+    /// with the nose and status lines (as wide as the longest status line).
+    /// </summary>
+    public static Rect DrivingBounds(HudLayout l)
+    {
+        double k = l.K, hw = l.HalfWidth, sx = SpeedX(l), adv = MonoFont.ConsolasAdvance;
+        double Px(double size) => Math.Max(8, size * k * l.TextScale);   // as HudLayout draws text: never below 8 pixels
+        double left = sx + 8 * k - 3 * adv * Px(40), right = sx + 16 * k + 3 * adv * Px(15);   // "155" right-aligned, "MPH" after it
+        if (l.Profile.ShowDrivingDetail)
+        {
+            double gas = hw - 236 * k - l.Grow(14);   // the GAS bar, 14 units wide, its label centred under it
+            left = Math.Min(Math.Min(left, hw - 170 * k), Math.Min(gas, gas + 7 * k - 1.5 * adv * Px(13)));
+            double steer = hw + 150 * k + l.Grow(60);
+            right = Math.Max(Math.Max(right, hw + 170 * k), steer + Math.Max(150 * k, 24 * adv * Px(15)));   // "CRUISE 155 MPH  OFF ROAD"
+        }
+        return new Rect(left, l.HoodTop, Math.Max(0, right - left), Math.Max(0, l.Height - l.HoodTop));
+    }
+
+    /// <summary>Where the speed sits on the hood: the middle (Windows), or the profile's <see cref="HudProfile.SpeedAt"/> share of the width.</summary>
+    static double SpeedX(HudLayout l) => l.Profile.SpeedAt is { } at ? l.Width * at : l.HalfWidth;
+
+    /// <summary>
+    /// The left edge of the readouts' label column ("ARMOR 100", "SPARE CARS"), worked out with Consolas's advance rather than
+    /// measured, so it needs no drawing surface (the phone's surface measures exactly so).
+    /// </summary>
+    internal static double ReadoutLabelsLeft(HudLayout l)
+    {
+        double kt = l.K * l.TextScale;
+        double rx = l.ReadoutsRight - 16 * kt, barX = rx - (160 * l.K + l.Grow(80));   // as DrawCarState places them
+        return barX - 8 * kt - 10 * MonoFont.ConsolasAdvance * Math.Max(8, 13 * kt);
+    }
+
+    /// <summary>
+    /// How big the mirror can be when the readouts are moved in from the right edge (<see cref="HudProfile.ReadoutsInset"/>):
+    /// full size when it stays left of their label column; otherwise small enough that its bottom stays above the armor row
+    /// and its right edge left of the score, but never under half size.
+    /// </summary>
+    internal static double MirrorScaleBesideReadouts(HudLayout l)
+    {
+        double k = l.K, kt = l.K * l.TextScale, gap = 6 * k;
+        if (l.HalfWidth + 200 * k + gap <= ReadoutLabelsLeft(l)) return 1;
+        double above = (40 * kt - gap) / (96 * k);   // the mirror's bottom is 96 units down; the armor row's top is 40
+        double scoreLeft = l.ReadoutsRight - 16 * kt - 11 * MonoFont.ConsolasAdvance * Math.Max(8, 18 * kt);   // "SCORE 00000"
+        double beside = (scoreLeft - gap - l.HalfWidth) / (200 * k);
+        return Math.Clamp(Math.Min(above, beside), 0.5, 1);
+    }
 
     static void DrawCarState(IDrawingContext dc, HudLayout l, MissionRun run)
     {
         var w = run.World;
         var p = w.Player;
-        double k = l.K * l.TextScale, rx = l.Width - 16 * k, barW = 160 * l.K + l.Grow(80), barX = rx - barW;
+        double k = l.K * l.TextScale, rx = l.ReadoutsRight - 16 * k, barW = 160 * l.K + l.Grow(80), barX = rx - barW;
         double labelX = barX - 8 * k;
 
         l.Text(dc, $"SCORE {w.Score:00000}", rx, 12 * k, 18, Neon.TextAmber, TextAlignment.Right, true);

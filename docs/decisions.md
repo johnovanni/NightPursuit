@@ -1900,3 +1900,321 @@ a problem in the phone work cannot hold up or undo the renderer move. The releas
 **Checks only you can do (Task 4).** Play the Proving Ground once on Windows
 (`dotnet run -c Release --project src/NightPursuit.App -- --mission proving-ground`) and see that it looks and feels as
 before. The game was not launched in this task; the proof above is from the rendered frames and the performance run only.
+
+Tasks 6 to 8 of the phone plan (branch `phone-2-web`): the tilt mapping and weapon buttons, the command recorder, and the
+session that plays the Proving Ground on the phone.
+
+**D213. The phone draws text in the system monospace font, at Consolas's width.** The design said to bundle a free font.
+Instead the phone uses the monospace font every phone already has (Menlo on iPhone, Roboto Mono or Droid Sans Mono on
+Android, all 0.6 em per character) at the size × 0.5498 / 0.6, so every string is exactly as wide as Consolas makes it on
+Windows and the HUD lays out the same. No download and no licence. The letters look a little different from Consolas.
+*Cost to change:* small (swap the font name and the advance constant).
+
+**D214. Pens are written into the command buffer with each stroke.** The recorder writes a pen's width, colour, caps, join
+and dashes with every line instead of a per-frame pen table. A table would still need one lookup per stroke in JavaScript,
+and the extra numbers are at most a few hundred KB a frame, copied once. Revisit if the copy shows up when measuring speed.
+*Cost to change:* small.
+
+**D215. The tilt mapping works out which way the phone reports gravity when you calibrate.** Browsers have disagreed about
+the sign of `accelerationIncludingGravity`. Held like a wheel, the phone keeps the picture upright, so "up" must point up
+the screen; if it points down at calibration, every later reading is turned round. Gas and brake then come out the right
+way on either kind of browser. (A phone calibrated with its picture upside down cannot happen with auto-rotate.)
+*Cost to change:* small.
+
+**D216. No fallback to orientation angles.** The design said to use orientation angles where motion events are not
+available. Every current iPhone and Android phone sends motion events, so the page only reads those; a phone without them
+is told that motion is not available, and play does not start. (The same decision as D227, recorded twice; D227 has the
+details.) *Cost to change:* small (add a second reader).
+
+**D217. Phone text measures as WPF does: trailing spaces left out of the width.** `MonoFont.Measure` now gives a width
+without trailing spaces (as `FormattedText.Width`) and keeps them in `WidthIncludingTrailingWhitespace`, so right-aligned and
+centred text with trailing spaces lines up as on Windows. *Cost to change:* none.
+
+**D218. The HUD rectangles are the last drawn frame's.** `FrameRenderer.HudRects()` (no longer given the frame state) is
+empty before the first frame and after a frame that drew no HUD (no run, or a view under 50 pixels). Whether the boss bar,
+the weapon panel and the help box are in it is decided when the frame is drawn, not when asked. It now also names
+"driving" (the speed and the other hood readouts), "left arrow" and "right arrow" (where the warning chevrons appear) and
+"help" (while it shows), so the phone's layout check covers everything a button could hide. `FrameRenderer.PanelRects`
+gives the ones that follow from the size alone, for placing buttons before a frame is drawn. *Cost to change:* none.
+
+**D219. `pixelsPerDip` stays, documented; the layout lets go of each frame's surface.** The value is kept in `HudLayout.Dpi`
+for the host but changes nothing (the surface measures text for its own screen). At the end of every frame the layout
+drops its drawing surface, so nothing keeps it alive and nothing can measure with a stale one. Windows is unchanged: both
+are bookkeeping. *Cost to change:* none.
+
+**D220. The phone's HUD text size: 12 pixels where it can.** `TextScale = clamp(12 / (13 × K), 1, 2)`, so text at the HUD's
+usual 13 units comes out at 12 CSS pixels:
+
+| Screen | K | TextScale | 13-unit text |
+|---|---|---|---|
+| 956×440 (your iPhone 18 Pro Max) | 0.6111 | 1.5105 | 12.0 px |
+| 932×430 | 0.5972 | 1.5456 | 12.0 px |
+| 844×390 | 0.5417 | 1.7041 | 12.0 px |
+| 800×360 | 0.5000 | 1.8462 | 12.0 px |
+| 568×320 | 0.4438 | 2 (the cap) | 11.5 px |
+
+*Cost to change:* none (one formula).
+
+**D221. The phone's HUD leaves room for its buttons (this settles D208).** The phone's `HudProfile` leaves out the weapon
+panel (SWITCH and FIRE show the weapon and its count); with no panel, the help box centres in the freed room and the left
+warning arrow sits level with the right one. It also leaves out the pedal bars, the speed bar, the steering bar and the
+nose and status lines on the hood: the tilt gauge shows steering, gas and brake, and the hood keeps the speed and "MPH",
+moved left of the middle (at 0.32 of the width) so GUNS can have the middle (D223). (With them, nothing fits beside the radar on the smaller phones; and on the phone they would have
+said "STICK", and a status line can only say OFF ROAD, which the big banner already says.) The top-right readouts end
+60 pixels in from the right edge, so PAUSE fits in the corner. Windows keeps the full profile and draws exactly as before.
+*Cost to change:* small.
+
+**D222. Where the moved readouts would touch the mirror or the boss bar, those give way.** With the readouts moved in,
+on the smallest phone (568×320) the armor row would run under the mirror, so the mirror is drawn smaller there (0.77 of its
+size) until it clears the readouts; on every other size the mirror is full size. On the phone the boss bar also stops short
+of the readouts' label column (at 800×360 it would cover the A of ARMOR), never narrower than its normal-text width. Known
+and left: at 568×320, during the boss fight, the boss bar still covers the readouts' ARMOR and SPARE CARS labels (it already
+did before this change); only a smaller text size there would fix it, and the formula above caps it at 2.
+*Cost to change:* small.
+
+**D223. Where the phone's buttons go (`PhoneLayout.Buttons`).** PAUSE 44×44 in the top-right corner. SWITCH over FIRE at
+the bottom left, 104 to 136 wide (room for "DROP CALTROPS"). Along the bottom, the row of FIRE, GUNS and the tilt gauge fills
+the hood's strip, so it never covers the centred messages and boxes (busted, boss escaping, finale skip, notice), which all
+end above the hood. GUNS is in the middle of the screen, as you asked ("bottom centre"), up to 160 wide; the speed readout
+moves aside for it, between FIRE and GUNS (its left and right edges are in the last column); the gauge sits just left of
+the radar. In CSS pixels (x, y, width, height):
+
+| Screen | PAUSE | SWITCH | FIRE | GUNS | gauge | speed |
+|---|---|---|---|---|---|---|
+| 956×440 | 904, 8, 44, 44 | 8, 326, 124, 44 | 8, 378, 124, 54 | 398, 378, 160, 54 | 750, 378, 67, 54 | 250 to 339 |
+| 932×430 | 880, 8, 44, 44 | 8, 318, 121, 44 | 8, 370, 121, 52 | 386, 370, 160, 52 | 731, 370, 65, 52 | 242 to 331 |
+| 844×390 | 792, 8, 44, 44 | 8, 283, 110, 44 | 8, 335, 110, 47 | 342, 335, 160, 47 | 661, 335, 59, 47 | 214 to 302 |
+| 800×360 | 748, 8, 44, 44 | 8, 258, 104, 44 | 8, 310, 104, 44 | 320, 310, 160, 44 | 629, 310, 56, 44 | 199 to 287 |
+| 568×320 | 516, 8, 44, 44 | 8, 223, 104, 44 | 8, 275, 104, 44 | 219, 275, 130, 44 | 421, 275, 44, 44 | 127 to 211 |
+
+A test checks at all five sizes that no button overlaps another or any HUD rectangle (help showing, and in the boss fight),
+that all are on screen and at least 44×44, and that GUNS is centred to within a pixel. Known and left: at 568×320 an announcement banner's dark box reaches under
+the left end of SWITCH (its words do not). The plan's iPhone sizes are whole screens; if the page keeps clear of the iPhone's
+rounded corners and camera (its "safe area"), the page passes the smaller visible size and the layout follows it.
+*Cost to change:* small.
+
+**D224. Phone session calls.** The help shows until the first gas tilt over 0.2, as on Windows, and not again after a
+restart (Windows does not show it again either). PAUSE also holds a respawn: Core cannot pause one, so the session stops
+updating until RESUME. RESTART works from the pause menu and the result (PLAY AGAIN); while driving it does nothing, so
+Core's keyboard hint ("PRESS P TO PAUSE, THEN R TO RESTART") never shows on the phone; paused during a respawn, Core's
+"RESTART AFTER THE RESPAWN" shows when play resumes. FIRE acts only in play and only when the weapon is ready (a tap
+during the cooldown does nothing, rather than a "NOT READY" message). The end overlay says MISSION COMPLETE (with the
+boss destroyed, the Windows bonus lines and the score), GAME OVER ("YOUR LAST CAR WAS WRECKED" and the final score) or
+MISSION FAILED ("THE BOSS ESCAPED" and the score). That last one differs from Windows: there a boss escape costs a spare
+car and, with none left, ends the game ("GAME OVER", "THE BOSS ESCAPED ON YOUR LAST CAR"); the phone plays one mission,
+so an escape always says MISSION FAILED and offers PLAY AGAIN. A frame time that is not a number, or below 0, counts as 0.
+After RESUME, RESTART or a respawn (any frame not in play or the finale), a GUNS button still held does not fire until it
+is let go once, as on Windows after a menu. `CanRestart` tells the page when RESTART would work, so it can grey it out.
+*Cost to change:* small.
+
+**D225. The phone tests run one at a time.** The renderers keep a little static state (the glow setting, the boss bar's
+hit flash, the help's longest line), so two tests drawing at once could disturb each other; the phone test project turns off
+parallel tests. It takes about 2 seconds. *Cost to change:* none.
+
+**D226. The phone's top-left block names no keys.** On Windows the top left shows the throttle control and its key help
+("CONTROL  RAMP PEDAL", "Hold Up/W: throttle builds gradually", "Down/S: brake    C: cruise control"). None of those keys
+exist on the phone, so the phone shows its own three lines there instead: "CONTROL  TILT", "TILT AWAY: GAS    TILT BACK:
+BRAKE", "TURN THE PHONE TO STEER" (a new optional `ControlLabels.ControlLines`; Windows leaves it empty and keeps its words).
+They fit beside the mirror at every phone size checked (at 568×320 the lines are drawn a little smaller, as Windows does when they would run into the mirror). *Cost to change:* none (hide the block or change the lines).
+
+**D227. No orientation-angle fallback for steering.** The design (6.4) mentioned reading the phone's orientation angles
+where motion readings are not available. Every current iPhone and Android phone sends motion readings, so the page uses
+only `accelerationIncludingGravity`: on the start tap it asks for motion access where the browser has to ask (iPhone
+Safari), then waits up to 1 second for a reading. If none comes, or access is refused, play does not start and the start
+screen says "MOTION IS NOT AVAILABLE" and how to allow it (tap again and allow; on iPhone quit Safari and reopen the page if
+it no longer asks; on Android Chrome's Site settings, Motion sensors; on a computer, `?tilt=sim`). (The same decision as
+D216.) *Cost to change:* small.
+
+**D228. RECENTRE asks you to hold the phone, then tap.** RECENTRE in the pause menu shows the start screen again with
+"HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO RESUME"; the tap takes the new neutral and resumes play. (Calibrating
+on the RECENTRE tap itself would take whatever pose the thumb reached the button in.) PLAY AGAIN and RESTART keep the
+current neutral. *Cost to change:* none.
+
+**D229. The web page's small calls.** The world's seed is taken from the clock when the page loads (the boss's crash
+varies from visit to visit; Core stays deterministic for a given seed). Behind the start screen, the RECENTRE screen and
+the "turn your phone sideways" message the road stands still. Turning the phone upright, switching apps or locking the
+phone pauses, and the pause menu says why ("PAUSED WHILE YOU WERE AWAY FROM THE GAME", "PAUSED WHILE THE PHONE WAS
+UPRIGHT"); RESTART is greyed out during a respawn with "RESTART WORKS ONCE THE NEW CAR IS ON THE ROAD". A held GUNS is let
+go when the page is hidden and on pointercancel. GUNS shows "GUNS LOCKED" in red when the guns overheat. The tilt gauge
+shows the wheel's turn on a half ring (marks at full lock, 30°) and a gas (green, up) / brake (red, down) bar, without
+words (it is too small for 12-pixel text). Button label sizes come from the button widths (12 to 16 px) so "DROP
+CALTROPS" and "GUNS LOCKED" fit. The canvas is drawn at up to 2 device pixels per CSS pixel; `?glow=nohalo` or
+`?glow=light` turns the glow down for testing on the phone (full by default). *Cost to change:* none each.
+
+**D230. Testing without a phone (`?tilt=sim`).** With `?tilt=sim` the arrow keys turn a simulated phone: each press of
+←/→ turns the wheel 20° (up to 60°), ↑/↓ tilts 20° (up to 40°), C centres; the page makes the gravity reading a phone held
+that way at orientation angle 90 would send, so the real `TiltMapper` path runs, and it is calibrated on the start tap like
+the real thing. Space holds GUNS, S switches, F fires, P pauses. A small "SIM TILT" label shows the angles. A DEBUG-only
+`ForceStateForDiagnostics` export (`nightForce('finale' | 'completed' | 'gameover' | 'escaped')` in the console; not in
+Release builds) jumps to the end states; for it the Phone project lets the Web project see its internals. *Cost to
+change:* none.
+
+**D231. How the web version's speed is measured.** A Release `dotnet publish` of the Web project (no AOT; the publish
+notes that the wasm-tools workload is not installed), served from 127.0.0.1 by Python's static server, in the desktop
+app's built-in browser (Chromium) at 956×440, device-pixel ratio 1 (what this browser reports), `?tilt=sim` with the
+pitch at +40° (full gas). The browser pane was hidden throughout, so the browser ran animation frames at about 11–13 a
+second: FPS here says nothing about the game, and the per-frame milliseconds are the measure. `?stats` now shows UPDATE
+(C# game), DRAW (C# recording the frame), REPLAY (JavaScript drawing it on the canvas), INTEROP (time in the calls between
+JavaScript and .NET less the C# work inside them) and FRAME (the frame's whole JavaScript time). With `?stats`,
+`nightBench(frames)` runs that many frames back to back at 1/60 s of game time each (1,800 = 30 s of driving) and returns
+the mean, median, 95th percentile and maximum of each; `nightBench(frames, true)` draws the same moment again and again,
+so builds and settings can be compared on the same picture (the start of the Proving Ground: 171 ops, 9,727 numbers).
+This laptop's speed drifted by up to 2× during the session (it warms up and slows down), so comparisons alternate builds
+or settings, and only the same-picture comparisons are read as before/after. Not measured: the GPU's rasterising of the
+canvas (Chromium does it after the JavaScript returns) and anything on the iPhone. *Cost to change:* none.
+
+**D232. Before Task 10.** 30 s of driving, four page loads (each from the start, a different seed): UPDATE mean
+0.50–0.86 ms, DRAW mean 4.5–8.0 (median 4.1–7.3, 95th 7.2–12.8), REPLAY median 0.8–1.4 (95th 1.5–2.7), INTEROP mean
+0.40–0.68, FRAME median 5.9–10.3 (95th 10.1–17.7); about 230 ops and 17,800 numbers a frame. (Real animation frames, 30 s:
+UPDATE 1.29, DRAW 3.50, REPLAY 0.66, INTEROP 0.43, FRAME 5.92 ms mean over 351 frames; each ran about 85 ms of game.)
+Every bench, before and after, had one very long REPLAY (0.8–4 s, once: most likely the browser catching up on a canvas
+it never got to show while the bench held the page; not seen in real frames), so REPLAY and FRAME are read by their
+medians and 95th percentiles, not their means. So on this PC a frame's JavaScript fits 16.7 ms at the median and
+mostly at the 95th percentile, and C# recording is 60–70 % of it. *Cost to change:* none.
+
+**D233. One copy of the frame, one call for the page's state.** Each frame used to copy the command buffer twice (C#
+`ToArray`, 78–144 KB, a new large-object-heap array every frame; then the marshaller copied it into a new JavaScript
+array) and make about 11 calls into .NET (Frame, TakeStrings, State, Tilt, SwitchLabel, FireLabel, FireReady, GunHeat,
+GunsLocked, LastUpdateMs, LastDrawMs), the last two even without `?stats`. Now JavaScript makes one call, `Frame`: C# runs
+and records the frame, then calls `replayFrame` in main.js ([JSImport]) with the recorder's own buffer as a
+`JSType.MemoryView` span, which JavaScript reads in place through a Float64Array view of WebAssembly memory (the runtime's
+`_unsafe_create_view()`; nothing in the replay calls back into .NET, so the memory cannot move or grow meanwhile; if a
+later runtime drops that method the page falls back to `slice()`, one copy). The string table goes along only when it
+differs from the frame before's (`PhoneSession.StringsChanged`); the labels are fetched (`Labels()`) only when
+`PhoneSession.LabelsVersion` changes. `Frame` returns a 12-number `FrameReport` (state, tilt, FIRE ready, gun heat, guns
+locked, the two C# times, the labels' version). The `CommandRecorder` format is unchanged. Same picture, alternating
+builds, three pairs (before → after): INTEROP 0.49 → 0.20, 0.28 → 0.11, 0.60 → 0.26 ms (−55 to −60 %); FRAME median 5.1 →
+4.3, 3.0 → 2.6, 7.2 → 6.1 ms (−13 to −16 %); DRAW mean 4.01 → 3.26, 2.41 → 2.15, 5.47 → 4.61 ms (lower each time, probably
+less garbage to collect without the per-frame copy). Driving: INTEROP mean 0.19–0.30 ms after against 0.40–0.68 before.
+The canvas's pixels are the same before and after (same SHA-256 of the start screen's picture). *Cost to change:* low.
+
+**D234. The brief's levers: none applied.** The target is met here at the median (D232/D233), and none of the levers
+moves the largest part, C# recording in the interpreter:
+1. *DPR cap 1.5:* this browser reports DPR 1, so the cap changes nothing here. Forcing the page's DPR to 1, 1.5 and 2 in
+   turn (canvas 956, 1,434 and 1,912 pixels wide) left REPLAY the same within noise (median 0.9–1.7 ms each), because the
+   canvas's pixels are filled later on the GPU, which these numbers do not see. It would cost sharpness on the iPhone
+   (DPR 3, drawn at 2) for a gain that cannot be shown here: the cap stays 2. Try 1.5 if the iPhone's `?stats` shows a low
+   FPS while UPDATE + DRAW + REPLAY + INTEROP stay well under 16 ms (the time going into filling pixels).
+2. *Merging strokes:* at most part of REPLAY (about 1 ms here), and it can change the picture: strokes in one path are
+   covered once, separate strokes are composited one over another, so overlapping translucent strokes (all the glow)
+   would come out dimmer where they cross, and even opaque strokes of one colour differ in their antialiased edge pixels
+   where they touch (for example at shared end points). Not done; Full glow stays exactly as it was.
+3. *WebAssembly AOT:* the lever that addresses DRAW (2–9 ms here, depending on the laptop's warmth; the median frame's
+   largest part). Needs `dotnet workload install wasm-tools`, which needs the owner's OK; not installed. Suggested rule
+   for the try-out: if the iPhone's `?stats` shows DRAW above about 8 ms or FRAME above about 12 ms while driving, AOT is
+   the next step; if not, it is not needed.
+4. *Glow on the phone:* same busy picture, settings alternated three times: NO HALO and LIGHT record 177 ops and 11,039
+   numbers against FULL's 208 and 14,359 (−23 %), but DRAW's median did not clearly change (FULL 5.9, 3.3, 6.0; NO HALO
+   5.7, 3.7, 5.8; LIGHT 5.7, 5.2, 4.1 ms): the C# time goes into working out the picture, not into writing halo strokes.
+   Its gain would be in filling the wide translucent halo strokes on the GPU, not measurable here. Stays FULL by default;
+   `?glow=nohalo|light` remains for the try-out. Windows is untouched.
+*Cost to change:* low each (a constant, a project property, or a default).
+
+**D235. Hardening the web page (from Task 9's review).**
+- A start or RECENTRE tap whose motion reading cannot be used (zero length or not a number) now says "MOTION IS NOT
+  AVAILABLE: THE MOTION SENSOR'S READING COULD NOT BE USED, SO TILTING CANNOT STEER. / HOLD THE PHONE STILL, THE WAY YOU
+  WANT TO DRIVE, AND TAP AGAIN." in red and play does not start (before: play started with dead controls).
+  `TiltMapper.Calibrate` returns whether it took the pose and leaves the earlier neutral alone when it did not (checking
+  `Calibrated` afterwards would say true on a failed RECENTRE because of the earlier neutral).
+- `?tilt=sim`'s S, F, P and Space act only after the start tap and not behind the RECENTRE screen; the arrow keys still
+  turn the simulated phone there (that is how you "hold the phone" before tapping).
+- The double-tap blocker cancels a quick second touch only where nothing is meant to be tapped: a touch ending on a
+  button or the start screen is never cancelled (cancelling the touchend cancels its click, which swallowed quick taps on
+  RESUME, RECENTRE, RESTART, PLAY AGAIN and the start screen).
+- The seconds since the last frame are capped at 0.25 s in JavaScript too, so the effects never get more time than the
+  game (Core caps a stall at 0.25 s).
+- render.js (and its C# mirror in the tests) draw a negative ellipse or corner radius as 0: canvas throws on one, and a
+  throw stops the game for good. The recorded format is unchanged.
+- The start screen, the pause menu and the result ignore taps for 400 ms after they appear: iPhone Safari sends a tap's
+  click when the finger lifts, so the tap that skipped the finale could land on PLAY AGAIN.
+*Cost to change:* none each.
+
+**D236. Publishing: GitHub Pages from main, same way as Empire.** `.github/workflows/pages.yml` publishes
+`src/NightPursuit.Web` with .NET 10 whenever Core, Render, Phone, Web, `content/missions/` or the workflow itself change on
+main (or by hand with "Run workflow"). The published `index.html` is in `publish/wwwroot` (checked with a local
+`dotnet publish -c Release -o`), so that folder is uploaded; its `<base href>` is rewritten to `/NightPursuit/` with a
+check that the rewrite happened, and `.nojekyll` is added so `_framework` is served. It needs Settings, Pages, Source:
+GitHub Actions, which the owner turns on, BEFORE pushing the merge to main: otherwise the first deploy fails and needs
+Actions, "Phone version (GitHub Pages)", "Run workflow" once Pages is on. Not run here: the workflow has not executed on GitHub, and PyYAML was not
+available, so its syntax was checked by reading it against Empire's working file.
+*Cost to change:* low.
+
+**D237. The frame view falls back when it throws, not only when it is missing.** In `replayFrame` (main.js), a throw from
+the runtime's `_unsafe_create_view()` now falls back to `slice()` (one copy), as a missing method already did (Task 10's
+review).
+*Cost to change:* none.
+
+### Final fix wave (from the whole-branch review)
+
+**D238. The page's modules carry the build's version in their address.** The .NET files are fingerprinted (a new name
+each build) but `js/*.js` are not, and GitHub Pages lets a phone keep any file for 10 minutes, so just after a deploy a
+phone could run the new game with an old `main.js`. `Program.cs` now imports `js/main.js?v=<version>`, where the version is
+the Web assembly's informational version (`0.1.0+<commit>`: the SDK adds the commit), and each module imports the others
+with its own `?v=` (`await import(...)` at the top of the module, not `import ... from`), so all of them come from the same
+build as the game and there is still one copy of each. Chosen over .NET 10's JS fingerprinting, which needs an import map
+(iPhone Safari 16.4 and later) and the SDK's fingerprinted names on a static host, neither of which could be checked
+here. Not covered: `index.html` and `css/app.css` (a stale one only looks wrong for up to 10 minutes; RELOAD fixes it).
+*Cost to change:* low.
+
+**D239. The screen stays on while the game runs.** Steering is by tilt alone, so no touch resets the phone's idle timer
+and the screen would dim and lock mid-race (30 s with Low Power Mode). The page asks for a screen wake lock
+(`navigator.wakeLock.request('screen')`) on the start tap and holds it while the game runs or the hold screen is up; on
+the pause menu and the result it lets go, so a phone left paused still locks itself. It asks again on any tap that goes
+back to play (RESUME, PLAY AGAIN, the hold screen's tap) and after coming back to the page (the browser drops the lock
+when the page is hidden). Without the API, or when it is refused, nothing is shown: the phone keeps its auto-lock. `?stats`
+shows SCREEN KEPT ON / NOT KEPT ON / REFUSED / NOT SUPPORTED. (iPhone: Safari 16.4 and later have it; in a home-screen app
+it is said to work only from iOS 18.4, not checked.) *Cost to change:* low.
+
+**D240. After being away, play resumes through the hold screen; a stalled motion sensor pauses.** After the page was
+hidden (lock, app switch), RESUME, RESTART and PLAY AGAIN go through the hold screen ("HOLD THE PHONE THE WAY YOU WANT TO
+DRIVE — TAP TO RESUME"), whose tap asks for motion again, waits for a reading and takes a new straight-ahead, as RECENTRE
+does: the motion sensor may not have come back, and the phone is rarely held as before. While playing (not with
+`?tilt=sim`), if no motion reading has arrived for 1 second, play pauses with "NO MOTION READINGS — TAP RESUME." and
+RESUME goes the same way. *Cost to change:* low (the set of reasons in screens.js, the 1 s in main.js).
+
+**D241. A phone held too flat is not taken as the straight-ahead.** `TiltMapper.Calibrate` now also refuses a pose where
+less than 0.3 of gravity lies along the screen's up (`MinUpright`, about 72.5 degrees from upright): there, which way is
+up comes from noise (the inverted-sign check, D215) and the wheel angle breaks down. The hold screen then says "HOLD THE
+PHONE MORE UPRIGHT, THEN TAP." in red and play does not start (`GameInterop.CalibrationTooFlat`). Tests: flat refused (and
+the earlier neutral kept), upright at angles 90 and 270 accepted, 0.35 accepted both sign conventions. *Cost to change:*
+none (the constant).
+
+**D242. Ways out of dead ends.** "COULD NOT START" and "THE GAME STOPPED" now show a RELOAD button (140×48, wired in
+`index.html` so it works even if `main.js` never loaded); a home-screen app has no reload of its own. The "SOMETHING WENT
+WRONG" bar's RELOAD is at least 44×44 and keeps the address's `?stats`. The turn-sideways message adds "IF THE PICTURE
+DOES NOT TURN, SWITCH OFF PORTRAIT ORIENTATION LOCK IN CONTROL CENTER." The layout check also checks the could-not-start
+page with a long message. *Cost to change:* none.
+
+**D243. The Pages workflow tests first.** `pages.yml` runs `dotnet test tests/NightPursuit.Phone.Tests -c Release` before
+publishing, and also runs when `Directory.Build.props` changes. `cancel-in-progress` stays true (a newer push replaces an
+older deploy). *Cost to change:* none.
+
+## Checks only you can do (phone version)
+
+The phone version was built and tested in a desktop browser only. Nothing below has been tried on a phone.
+
+1. **Real tilt on the iPhone** (Safari, then Add to Home Screen). Tilting the top edge away should be gas and toward
+   you brake: check it is, holding the phone sideways both ways round. Does turning the phone clockwise steer right? Do the dead zones (3 degrees steering, 5 degrees pitch), full lock (30 degrees) and full gas/brake
+   (25 degrees) feel right? Are signs right in both landscape directions? Is the 0.03 s smoothing lag unnoticeable?
+2. **Speed.** Open `https://johnovanni.github.io/NightPursuit/?stats` once and read FPS, FRAME and DRAW while driving.
+   Target 60 fps, floor 30. If DRAW is above about 8 ms or FRAME above about 12 ms (D234), the next step is WebAssembly AOT;
+   that needs `dotnet workload install wasm-tools`, which needs your OK. Try `?glow=light` and `?glow=nohalo` too.
+3. **Safari's motion permission prompt:** does it appear on the start tap, and does Allow work? What shows if you tap
+   Don't Allow (the page should say motion is not available and not start)?
+4. **Multi-touch:** steering by tilt while another finger uses the buttons or weapons; do taps get lost, and does a
+   quick second tap zoom the page (it should not, D235)?
+5. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
+6. **568 x 320 screens:** the readouts can overlap the boss bar (D222). Only matters on a small phone.
+7. **Add to Home Screen:** does it open full screen, and does the orientation lock or rotate sensibly?
+8. **After merging:** turn Pages on (Settings, Pages, Source: GitHub Actions) before pushing the merge, then open the
+   link and check it loads (the workflow itself has not run yet). If it was pushed first, run the workflow by hand.
+9. The phone version plays the Proving Ground only; the other missions are for later.
+10. **The screen should stay on while racing** (D239), also with Low Power Mode on, in Safari and from the home screen.
+    `?stats` says SCREEN KEPT ON when the page holds it. Tell us if it dims or locks mid-race.
+11. **A hard turn may rotate the page to portrait** (auto-rotate), which pauses it ("PAUSED WHILE THE PHONE WAS
+    UPRIGHT"). Tell us if that happens while steering.
+12. **GUNS or FIRE near the bottom edge:** holding them close to the home indicator may trigger the swipe-home gesture.
+    Tell us if the game leaves or the app switcher appears.
+13. **Coming back** from locking the phone or another app: the pause menu, then RESUME, should show the hold screen and
+    its tap should resume with a new straight-ahead (D240). Lying the phone nearly flat at the tap should say "HOLD THE
+    PHONE MORE UPRIGHT, THEN TAP." (D241).
