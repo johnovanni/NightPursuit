@@ -2239,3 +2239,13 @@ measured 1.512 ms before, then 2.651 ms and 1.705 ms in two runs after. Ruled as
 138 ms), and the code the timing draws (the play scene) was not changed; only the briefing portrait and the briefing
 words moved. All runs are far inside the 8 ms budget. *Cost if wrong:* a slowdown of about 0.2 ms a frame on Windows,
 which the stage 2 final review's re-measure would show.
+
+**D246. Bad settings and scores are left in the store; a bad saved game is removed.** The ruling fixes the saved game
+(removed, with the notice). For settings and high scores the phone loads defaults or a new table with the notice and
+does not remove the key: the next save overwrites it anyway, and until then the bad text is still there if the owner
+wants to look at it in the browser's tools. *Cost to change:* one `Remove` call each.
+
+**D247. Saving to an unavailable store says nothing.** `Available` false means the flow already shows "SCORES AND
+SETTINGS CANNOT BE SAVED IN THIS BROWSER WINDOW." once on the title, so the save methods return no notice then
+(the "STORAGE IS FULL" text would be wrong and would repeat). Only a refused write on an available store returns a notice.
+*Cost to change:* none.
