@@ -1957,8 +1957,8 @@ usual 13 units comes out at 12 CSS pixels:
 **D221. The phone's HUD leaves room for its buttons (this settles D208).** The phone's `HudProfile` leaves out the weapon
 panel (SWITCH and FIRE show the weapon and its count); with no panel, the help box centres in the freed room and the left
 warning arrow sits level with the right one. It also leaves out the pedal bars, the speed bar, the steering bar and the
-nose and status lines on the hood: the tilt gauge shows steering, gas and brake, and the hood keeps the speed and "MPH"
-where Windows has them. (With them, nothing fits beside the radar on the smaller phones; and on the phone they would have
+nose and status lines on the hood: the tilt gauge shows steering, gas and brake, and the hood keeps the speed and "MPH",
+moved left of the middle (at 0.32 of the width) so GUNS can have the middle (D223). (With them, nothing fits beside the radar on the smaller phones; and on the phone they would have
 said "STICK", and a status line can only say OFF ROAD, which the big banner already says.) The top-right readouts end
 60 pixels in from the right edge, so PAUSE fits in the corner. Windows keeps the full profile and draws exactly as before.
 *Cost to change:* small.
@@ -1974,19 +1974,20 @@ did before this change); only a smaller text size there would fix it, and the fo
 **D223. Where the phone's buttons go (`PhoneLayout.Buttons`).** PAUSE 44×44 in the top-right corner. SWITCH over FIRE at
 the bottom left, 104 to 136 wide (room for "DROP CALTROPS"). Along the bottom, the row of FIRE, GUNS and the tilt gauge fills
 the hood's strip, so it never covers the centred messages and boxes (busted, boss escaping, finale skip, notice), which all
-end above the hood. GUNS sits just right of the speed rather than exactly in the middle, so the speed stays readable where
-it always is; the gauge sits just left of the radar. In CSS pixels (x, y, width, height):
+end above the hood. GUNS is in the middle of the screen, as you asked ("bottom centre"), up to 160 wide; the speed readout
+moves aside for it, between FIRE and GUNS (its left and right edges are in the last column); the gauge sits just left of
+the radar. In CSS pixels (x, y, width, height):
 
-| Screen | PAUSE | SWITCH | FIRE | GUNS | gauge |
-|---|---|---|---|---|---|
-| 956×440 | 904, 8, 44, 44 | 8, 326, 124, 44 | 8, 378, 124, 54 | 519, 378, 160, 54 | 750, 378, 67, 54 |
-| 932×430 | 880, 8, 44, 44 | 8, 318, 121, 44 | 8, 370, 121, 52 | 506, 370, 160, 52 | 731, 370, 65, 52 |
-| 844×390 | 792, 8, 44, 44 | 8, 283, 110, 44 | 8, 335, 110, 47 | 462, 335, 160, 47 | 661, 335, 59, 47 |
-| 800×360 | 748, 8, 44, 44 | 8, 258, 104, 44 | 8, 310, 104, 44 | 439, 310, 160, 44 | 629, 310, 56, 44 |
-| 568×320 | 516, 8, 44, 44 | 8, 223, 104, 44 | 8, 275, 104, 44 | 321, 275, 92, 44 | 421, 275, 44, 44 |
+| Screen | PAUSE | SWITCH | FIRE | GUNS | gauge | speed |
+|---|---|---|---|---|---|---|
+| 956×440 | 904, 8, 44, 44 | 8, 326, 124, 44 | 8, 378, 124, 54 | 398, 378, 160, 54 | 750, 378, 67, 54 | 250 to 339 |
+| 932×430 | 880, 8, 44, 44 | 8, 318, 121, 44 | 8, 370, 121, 52 | 386, 370, 160, 52 | 731, 370, 65, 52 | 242 to 331 |
+| 844×390 | 792, 8, 44, 44 | 8, 283, 110, 44 | 8, 335, 110, 47 | 342, 335, 160, 47 | 661, 335, 59, 47 | 214 to 302 |
+| 800×360 | 748, 8, 44, 44 | 8, 258, 104, 44 | 8, 310, 104, 44 | 320, 310, 160, 44 | 629, 310, 56, 44 | 199 to 287 |
+| 568×320 | 516, 8, 44, 44 | 8, 223, 104, 44 | 8, 275, 104, 44 | 219, 275, 130, 44 | 421, 275, 44, 44 | 127 to 211 |
 
-A test checks at all five sizes that no button overlaps another or any HUD rectangle (help showing, and in the boss fight)
-and that all are on screen and at least 44×44. Known and left: at 568×320 an announcement banner's dark box reaches under
+A test checks at all five sizes that no button overlaps another or any HUD rectangle (help showing, and in the boss fight),
+that all are on screen and at least 44×44, and that GUNS is centred to within a pixel. Known and left: at 568×320 an announcement banner's dark box reaches under
 the left end of SWITCH (its words do not). The plan's iPhone sizes are whole screens; if the page keeps clear of the iPhone's
 rounded corners and camera (its "safe area"), the page passes the smaller visible size and the layout follows it.
 *Cost to change:* small.
@@ -1998,9 +1999,19 @@ Core's keyboard hint ("PRESS P TO PAUSE, THEN R TO RESTART") never shows on the 
 "RESTART AFTER THE RESPAWN" shows when play resumes. FIRE acts only in play and only when the weapon is ready (a tap
 during the cooldown does nothing, rather than a "NOT READY" message). The end overlay says MISSION COMPLETE (with the
 boss destroyed, the Windows bonus lines and the score), GAME OVER ("YOUR LAST CAR WAS WRECKED" and the final score) or
-MISSION FAILED ("THE BOSS ESCAPED" and the score). A frame time that is not a number, or below 0, counts as 0.
+MISSION FAILED ("THE BOSS ESCAPED" and the score). That last one differs from Windows: there a boss escape costs a spare
+car and, with none left, ends the game ("GAME OVER", "THE BOSS ESCAPED ON YOUR LAST CAR"); the phone plays one mission,
+so an escape always says MISSION FAILED and offers PLAY AGAIN. A frame time that is not a number, or below 0, counts as 0.
+After RESUME, RESTART or a respawn (any frame not in play or the finale), a GUNS button still held does not fire until it
+is let go once, as on Windows after a menu. `CanRestart` tells the page when RESTART would work, so it can grey it out.
 *Cost to change:* small.
 
 **D225. The phone tests run one at a time.** The renderers keep a little static state (the glow setting, the boss bar's
 hit flash, the help's longest line), so two tests drawing at once could disturb each other; the phone test project turns off
 parallel tests. It takes about 2 seconds. *Cost to change:* none.
+
+**D226. The phone's top-left block names no keys.** On Windows the top left shows the throttle control and its key help
+("CONTROL  RAMP PEDAL", "Hold Up/W: throttle builds gradually", "Down/S: brake    C: cruise control"). None of those keys
+exist on the phone, so the phone shows its own three lines there instead: "CONTROL  TILT", "TILT AWAY: GAS    TILT BACK:
+BRAKE", "TURN THE PHONE TO STEER" (a new optional `ControlLabels.ControlLines`; Windows leaves it empty and keeps its words).
+They fit beside the mirror at every phone size checked (at 568×320 the lines are drawn a little smaller, as Windows does when they would run into the mirror). *Cost to change:* none (hide the block or change the lines).

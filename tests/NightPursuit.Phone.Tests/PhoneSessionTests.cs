@@ -80,7 +80,7 @@ public class PhoneSessionTests
     }
 
     [Fact]
-    public void Guns_HeldLong_LockAndSay()
+    public void Guns_HeldLong_Lock()
     {
         var s = NewSession();
         for (int i = 0; i < 60 * 10 && !s.GunsLocked; i++) s.Frame(Frame60, Tilt(), true, W, H);
@@ -206,7 +206,7 @@ public class PhoneSessionTests
     {
         var s = NewSession();
         s.Frame(30, Tilt(gas: 1), false, W, H);
-        Assert.InRange(s.Run.World.Time, 0, 0.25 + 1e-9);
+        Assert.InRange(s.Run.World.Time, 0.25 - World.Step / 2, 0.25 + 1e-9);   // a quarter of a second, no more
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public class PhoneSessionTests
         Assert.NotEmpty(s.Strings);
         var log = CanvasReplay.Run(s.Commands, s.Strings);
         Assert.Contains(log, l => l.StartsWith("fillText"));
-        Assert.Contains("fillText \"TURN THE PHONE TO STEER\"", string.Join("\n", log));   // the phone's help is on until the first gas
+        Assert.Contains("fillText \"PAUSE: TOP RIGHT\"", string.Join("\n", log));   // the phone's help is on until the first gas
         Assert.True(s.LastUpdateMs >= 0);
         Assert.True(s.LastDrawMs > 0);
     }
@@ -239,11 +239,11 @@ public class PhoneSessionTests
     {
         var s = NewSession();
         s.Frame(Frame60, Tilt(gas: 0.15), false, W, H);
-        Assert.Contains("TURN THE PHONE TO STEER", s.Strings);
+        Assert.Contains("PAUSE: TOP RIGHT", s.Strings);
         s.Frame(Frame60, Tilt(gas: 0.25), false, W, H);
-        Assert.DoesNotContain("TURN THE PHONE TO STEER", s.Strings);
+        Assert.DoesNotContain("PAUSE: TOP RIGHT", s.Strings);
         s.Frame(Frame60, Tilt(), false, W, H);
-        Assert.DoesNotContain("TURN THE PHONE TO STEER", s.Strings);
+        Assert.DoesNotContain("PAUSE: TOP RIGHT", s.Strings);
     }
 
     [Fact]
@@ -253,11 +253,92 @@ public class PhoneSessionTests
         Assert.Null(l.HudHint);
         Assert.Null(l.WeaponHint);
         Assert.Equal("TAP TO SKIP", l.FinaleSkipHint);
+        Assert.Equal(["CONTROL  TILT", "TILT AWAY: GAS    TILT BACK: BRAKE", "TURN THE PHONE TO STEER"], l.ControlLines);
         Assert.Equal(
         [
             "TURN THE PHONE TO STEER", "TILT AWAY: GAS    TILT BACK: BRAKE", "GUNS: HOLD THE MIDDLE BUTTON",
             "SWITCH CHOOSES A WEAPON, FIRE USES IT", "PAUSE: TOP RIGHT", "Tilt away to start.",
         ], l.HelpLines);
+    }
+
+    [Fact]
+    public void Hud_NamesNoKeys()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(gas: 1), false, W, H);   // help gone: only the HUD's own words are left
+        Assert.Contains("CONTROL  TILT", s.Strings);
+        Assert.Contains("TILT AWAY: GAS    TILT BACK: BRAKE", s.Strings);
+        Assert.DoesNotContain(s.Strings, t => t.Contains("RAMP PEDAL") || t.Contains("Up/W") || t.Contains("Down/S") || t.Contains("C: cruise"));
+    }
+
+    [Fact]
+    public void Guns_AfterResume_WaitForARelease()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(), false, W, H);
+        s.Pause();
+        s.Frame(Frame60, Tilt(), true, W, H);
+        s.Resume();
+        Run(s, 0.3, Tilt(), guns: true);   // still held from tapping RESUME: no shots
+        Assert.DoesNotContain(s.Run.World.Tracers, t => !t.Hostile);
+        Assert.Equal(0, s.GunHeat);
+        s.Frame(Frame60, Tilt(), false, W, H);   // let go
+        Run(s, 0.3, Tilt(), guns: true);
+        Assert.Contains(s.Run.World.Tracers, t => !t.Hostile);
+    }
+
+    [Fact]
+    public void Guns_AfterRestart_WaitForARelease()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(), false, W, H);
+        s.Pause();
+        s.Restart();
+        Run(s, 0.3, Tilt(), guns: true);
+        Assert.DoesNotContain(s.Run.World.Tracers, t => !t.Hostile);
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Run(s, 0.3, Tilt(), guns: true);
+        Assert.Contains(s.Run.World.Tracers, t => !t.Hostile);
+    }
+
+    [Fact]
+    public void Guns_HeldThroughARespawn_WaitForARelease()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(), false, W, H);
+        s.Run.ForceStateForDiagnostics(RunState.Respawning, 0.1);
+        for (int i = 0; i < 60 && s.State != PhoneState.Playing; i++) s.Frame(Frame60, Tilt(), true, W, H);
+        Assert.Equal(PhoneState.Playing, s.State);
+        Run(s, 0.3, Tilt(), guns: true);   // the new car does not start firing by itself
+        Assert.DoesNotContain(s.Run.World.Tracers, t => !t.Hostile);
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Run(s, 0.3, Tilt(), guns: true);
+        Assert.Contains(s.Run.World.Tracers, t => !t.Hostile);
+    }
+
+    [Fact]
+    public void Guns_HeldFromTheStart_Fire()
+    {
+        var s = NewSession();
+        Run(s, 0.3, Tilt(), guns: true);   // no latch at the start of a session
+        Assert.Contains(s.Run.World.Tracers, t => !t.Hostile);
+    }
+
+    [Fact]
+    public void CanRestart_OnlyWhenPausedOrOver()
+    {
+        var s = NewSession();
+        s.Frame(Frame60, Tilt(), false, W, H);
+        Assert.False(s.CanRestart);   // driving
+        s.Pause();
+        Assert.True(s.CanRestart);
+        s.Resume();
+        s.Run.ForceStateForDiagnostics(RunState.Respawning, 3);
+        s.Pause();
+        Assert.False(s.CanRestart);   // paused during a respawn: wait for the new car
+        s.Resume();
+        s.Run.ForceStateForDiagnostics(RunState.GameOver);
+        Assert.True(s.CanRestart);
     }
 
     [Fact]

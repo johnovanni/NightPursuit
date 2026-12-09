@@ -132,6 +132,9 @@ public class FrameRendererTests
         Assert.Contains("X drop   Tab next", texts);
         Assert.Contains("GUN HEAT", texts);   // the weapon panel
         Assert.Contains("NIGHT PURSUIT  -  CONTROLS", texts);   // the help is on until the first gas
+        Assert.Contains("CONTROL  RAMP PEDAL", texts);           // the throttle control and its key help, top left
+        Assert.Contains("Hold Up/W: throttle builds gradually", texts);
+        Assert.Null(ControlLabels.Windows.ControlLines);
         Assert.Equal(rec.Calls.Count(c => c.Op == "push"), rec.Calls.Count(c => c.Op == "pop"));
         Assert.Equal(1.25, renderer.Layout.Dpi);
         Assert.Contains(renderer.HudRects(), r => r.Name == "weapon panel");
@@ -275,6 +278,11 @@ public class FrameRendererTests
         Assert.DoesNotContain(texts, t => t.Contains("NOSE"));
         var driving = r.HudRects().Single(x => x.Name == "driving").Bounds;
         Assert.True(driving.Width < 200 * r.Layout.K + 1, $"{driving}");
+        Assert.True(driving.Left < 478 && driving.Right > 478, "the speed stays in the middle without SpeedAt");
+        var moved = Drawn(956, 440, new FrameState { Run = ProvingGround(), Profile = state.Profile with { SpeedAt = 0.3 } });
+        var at = moved.Renderer.HudRects().Single(x => x.Name == "driving").Bounds;
+        Assert.Equal(driving.Width, at.Width, 9);
+        Assert.Equal(driving.Left - (478 - 0.3 * 956), at.Left, 9);   // the whole readout moves with it
         Assert.Equal(r.Layout.HoodTop, driving.Top);
         Assert.Equal(440, driving.Bottom, 9);
     }

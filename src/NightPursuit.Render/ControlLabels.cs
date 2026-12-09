@@ -3,8 +3,11 @@ namespace NightPursuit.Render;
 /// <summary>
 /// The control words the play view shows: the hint under the HUD's control lines, the hint in the weapon panel, the help
 /// box's lines (the first is its bold title) and the finale's skip line. Each platform has its own; a null hint is not drawn.
+/// <see cref="ControlLines"/>, when given, replace the throttle control's name and its key help at the top left (the first is
+/// the bold title); null keeps them (Windows).
 /// </summary>
-public sealed record ControlLabels(string? HudHint, string? WeaponHint, IReadOnlyList<string> HelpLines, string FinaleSkipHint)
+public sealed record ControlLabels(string? HudHint, string? WeaponHint, IReadOnlyList<string> HelpLines, string FinaleSkipHint,
+                                   IReadOnlyList<string>? ControlLines = null)
 {
     /// <summary>The Windows game's words, keyboard and gamepad (unchanged from before the phone version). Key-help lines keep their mixed case.</summary>
     public static ControlLabels Windows { get; } = new(

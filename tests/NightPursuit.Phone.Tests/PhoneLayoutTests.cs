@@ -64,14 +64,15 @@ public class PhoneLayoutTests
 
     [Theory]
     [MemberData(nameof(Sizes))]
-    public void Buttons_PauseTopRight_SwitchAboveFire_GunsBetweenSpeedAndGauge(double w, double h)
+    public void Buttons_PauseTopRight_SwitchAboveFire_GunsCentred(double w, double h)
     {
         var b = PhoneLayout.Buttons(w, h).ToDictionary(x => x.Name, x => x.Bounds);
         Assert.True(b["pause"].Right > w - 20 && b["pause"].Top < 20, "PAUSE in the top right corner");
         Assert.True(b["switch"].Bottom <= b["fire"].Top && b["switch"].Left < 20 && b["fire"].Left < 20, "SWITCH over FIRE at the left");
         Assert.True(b["fire"].Bottom > h - 10 && b["guns"].Bottom > h - 10 && b["gauge"].Bottom > h - 10, "FIRE, GUNS and the gauge along the bottom");
         Assert.True(b["guns"].Left > b["fire"].Right && b["gauge"].Left > b["guns"].Right, "left to right: FIRE, GUNS, gauge");
-        Assert.True(b["guns"].Left < w * 0.6, "GUNS near the middle");
+        Assert.Equal(w / 2, b["guns"].Left + b["guns"].Width / 2, 1);   // GUNS in the middle of the screen (the owner's "bottom centre")
+        Assert.True(b["guns"].Width >= 88, $"GUNS is {b["guns"].Width:0.#} wide");
     }
 
     [Fact]
@@ -80,6 +81,7 @@ public class PhoneLayoutTests
         var p = PhoneLayout.Profile;
         Assert.False(p.ShowWeaponPanel);
         Assert.False(p.ShowDrivingDetail);
+        Assert.NotNull(p.SpeedAt);
         Assert.Equal(PhoneLayout.Margin + PhoneLayout.MinButton + PhoneLayout.Gap, p.ReadoutsInset);
     }
 

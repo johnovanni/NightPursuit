@@ -39,9 +39,9 @@ internal static class Hud
         double k = l.K, hw = l.HalfWidth, top = l.HoodTop;
         var scheme = w.Scheme;
 
-        double mph = Units.MsToMph(p.Speed);
-        l.Text(dc, $"{mph:0}", hw + 8 * k, top + 6 * k, 40, Neon.TextAmber, TextAlignment.Right, true);
-        l.Text(dc, "MPH", hw + 16 * k, top + l.T(26), 15, Neon.TextGray);
+        double mph = Units.MsToMph(p.Speed), speedX = SpeedX(l);
+        l.Text(dc, $"{mph:0}", speedX + 8 * k, top + 6 * k, 40, Neon.TextAmber, TextAlignment.Right, true);
+        l.Text(dc, "MPH", speedX + 16 * k, top + l.T(26), 15, Neon.TextGray);
         if (!l.Profile.ShowDrivingDetail) return;   // the phone: its tilt gauge shows the pedals and the steering
 
         // Speed bar with the target marker.
@@ -94,7 +94,10 @@ internal static class Hud
         l.Text(dc, label, r.X + r.Width / 2, r.Bottom + 1 * l.K, 13, Neon.TextGray, TextAlignment.Center);
     }
 
-    /// <summary>Top left: which throttle control is active and its help lines, then the platform's hint (<see cref="ControlLabels.HudHint"/>), if it has one.</summary>
+    /// <summary>
+    /// Top left: which throttle control is active and its help lines (or the platform's own <see cref="ControlLabels.ControlLines"/>,
+    /// when it has them), then the platform's hint (<see cref="ControlLabels.HudHint"/>), if it has one.
+    /// </summary>
     static void DrawControls(IDrawingContext dc, HudLayout l, MissionRun run, ControlLabels labels)
     {
         var w = run.World;
@@ -103,12 +106,14 @@ internal static class Hud
         double limit = Mirror.Bounds(l).Left - 10 * k;
         if (BossBar.Showing(run) is not null) limit = Math.Min(limit, BossBar.PanelBounds(l).Left - 6 * k);
         double room = limit - x;
-        string title = $"CONTROL  {w.Scheme.Name}";
+        var own = labels.ControlLines is { Count: > 0 } c ? c : null;   // the phone names no keys
+        string title = own is null ? $"CONTROL  {w.Scheme.Name}" : own[0];
+        IEnumerable<string> lines = own is null ? w.Scheme.HelpLines : own.Skip(1);
         l.Text(dc, title, x, y, l.FitSize(title, 18, room, true), Neon.TextCyan, bold: true);
         y += l.T(26);
         double lineSize = 13.5;   // one size for all the lines, the largest at which the longest still fits
-        foreach (var line in w.Scheme.HelpLines) lineSize = Math.Min(lineSize, l.FitSize(line, 13.5, room));
-        foreach (var line in w.Scheme.HelpLines) { l.Text(dc, line, x, y, lineSize, Neon.TextGray); y += l.T(18); }
+        foreach (var line in lines) lineSize = Math.Min(lineSize, l.FitSize(line, 13.5, room));
+        foreach (var line in lines) { l.Text(dc, line, x, y, lineSize, Neon.TextGray); y += l.T(18); }
         if (labels.HudHint is { } hint) l.Text(dc, hint, x, y + l.T(4), 13, Neon.TextGray);
     }
 
@@ -123,9 +128,9 @@ internal static class Hud
     /// </summary>
     public static Rect DrivingBounds(HudLayout l)
     {
-        double k = l.K, hw = l.HalfWidth, adv = MonoFont.ConsolasAdvance;
+        double k = l.K, hw = l.HalfWidth, sx = SpeedX(l), adv = MonoFont.ConsolasAdvance;
         double Px(double size) => Math.Max(8, size * k * l.TextScale);   // as HudLayout draws text: never below 8 pixels
-        double left = hw + 8 * k - 3 * adv * Px(40), right = hw + 16 * k + 3 * adv * Px(15);   // "155" right-aligned, "MPH" after it
+        double left = sx + 8 * k - 3 * adv * Px(40), right = sx + 16 * k + 3 * adv * Px(15);   // "155" right-aligned, "MPH" after it
         if (l.Profile.ShowDrivingDetail)
         {
             double gas = hw - 236 * k - l.Grow(14);   // the GAS bar, 14 units wide, its label centred under it
@@ -135,6 +140,9 @@ internal static class Hud
         }
         return new Rect(left, l.HoodTop, Math.Max(0, right - left), Math.Max(0, l.Height - l.HoodTop));
     }
+
+    /// <summary>Where the speed sits on the hood: the middle (Windows), or the profile's <see cref="HudProfile.SpeedAt"/> share of the width.</summary>
+    static double SpeedX(HudLayout l) => l.Profile.SpeedAt is { } at ? l.Width * at : l.HalfWidth;
 
     /// <summary>
     /// The left edge of the readouts' label column ("ARMOR 100", "SPARE CARS"), worked out with Consolas's advance rather than

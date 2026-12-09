@@ -27,6 +27,7 @@ public sealed class PhoneSession
     TouchWeapons _weapons = new();
     bool _paused;              // the page's pause; MissionRun cannot pause a respawn, so the session holds it here
     bool _helpShowing = true;  // the controls help, until the first gas (as on Windows)
+    bool _fireLatch;           // after a pause, a restart or a respawn, GUNS stays off until it is let go (as GameLoop's)
     double[]? _commands;
     string[]? _strings;
 
@@ -65,6 +66,11 @@ public sealed class PhoneSession
     public void Frame(double seconds, TiltReading tilt, bool guns, double width, double height)
     {
         if (!(seconds >= 0)) seconds = 0;   // NaN too
+        if (_fireLatch)
+        {
+            if (guns) guns = false;
+            else _fireLatch = false;
+        }
         long start = Stopwatch.GetTimestamp();
         if (!_paused)
         {
@@ -75,6 +81,7 @@ public sealed class PhoneSession
             }, seconds);
         }
         bool covered = Covered;
+        if (State is not (PhoneState.Playing or PhoneState.Finale)) _fireLatch = true;
         _state.Run = _run;
         _state.Covered = covered;
         _state.ShowHelp = _helpShowing && !covered;
@@ -109,8 +116,12 @@ public sealed class PhoneSession
     {
         if (!_paused) return;
         _paused = false;
+        _fireLatch = true;
         if (_run.State == RunState.Paused) _run.Handle(new GameAction(ActionKind.Pause));
     }
+
+    /// <summary>Whether <see cref="Restart"/> would start the mission over now: paused (not during a respawn) or over.</summary>
+    public bool CanRestart => _run.CanRestart;
 
     /// <summary>
     /// Starts the mission over: from the pause menu (RESTART) or the result (PLAY AGAIN). Paused during a respawn, Core says to
@@ -126,6 +137,7 @@ public sealed class PhoneSession
         }
         _run.Handle(new GameAction(ActionKind.Restart));
         _paused = false;
+        _fireLatch = true;
         _weapons = new TouchWeapons();
     }
 

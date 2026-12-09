@@ -13,12 +13,12 @@ namespace NightPursuit.Phone;
 /// │                    (road, help)     HEAT…            │
 /// │ &lt;                                              RADAR&gt; │
 /// │ [ SWITCH ]                                     RADAR │
-/// │ [  FIRE  ]       155 MPH [  GUNS  ]  [gauge]   RADAR │
+/// │ [  FIRE  ]   155 MPH   [  GUNS  ]    [gauge]   RADAR │
 /// └──────────────────────────────────────────────────────┘
 /// </code>
 /// PAUSE is in the top right corner, and the readouts end left of it. SWITCH (over FIRE) is at the bottom left. Along the
-/// hood's strip at the bottom, left to right: FIRE, the speed (in the middle of the hood, where Windows has it), GUNS just
-/// right of the speed, the tilt gauge just left of the radar.
+/// hood's strip at the bottom, left to right: FIRE, the speed (moved aside, at 0.32 of the width), GUNS in the middle of the
+/// screen, the tilt gauge just left of the radar.
 /// </summary>
 public static class PhoneLayout
 {
@@ -30,13 +30,16 @@ public static class PhoneLayout
 
     const double SideWidthShare = 0.13, SideMinWidth = 104, SideMaxWidth = 136;   // SWITCH and FIRE: room for "DROP CALTROPS"
     const double GunsMaxWidth = 160;
+    const double SpeedShare = 0.32;   // where the speed sits, so GUNS can have the middle
     const double GaugeWidthShare = 0.07, GaugeMaxWidth = 72;
 
     /// <summary>
     /// The phone's HUD: no weapon panel (SWITCH and FIRE show the weapon), no pedal, speed or steering bars (the tilt gauge
-    /// shows what the phone reads), and the readouts moved in from the right edge by PAUSE's column.
+    /// shows what the phone reads), the readouts moved in from the right edge by PAUSE's column, and the speed moved left of
+    /// the middle, where GUNS is.
     /// </summary>
-    public static HudProfile Profile { get; } = new(ShowWeaponPanel: false, ShowDrivingDetail: false, ReadoutsInset: Margin + MinButton + Gap);
+    public static HudProfile Profile { get; } =
+        new(ShowWeaponPanel: false, ShowDrivingDetail: false, ReadoutsInset: Margin + MinButton + Gap, SpeedAt: SpeedShare);
 
     /// <summary>
     /// The HUD's text scale on a screen this size: HUD text at its usual 13 units comes out at 12 CSS pixels (13 x K x scale
@@ -66,8 +69,9 @@ public static class PhoneLayout
         double gaugeWidth = Math.Clamp(width * GaugeWidthShare, MinButton, GaugeMaxWidth);
         var gauge = new Rect(radar.Left - Gap - gaugeWidth, rowTop, gaugeWidth, rowHeight);
 
-        double gunsLeft = driving.Right + Gap;
-        var guns = new Rect(gunsLeft, rowTop, Math.Max(0, Math.Min(GunsMaxWidth, gauge.Left - Gap - gunsLeft)), rowHeight);
+        // GUNS is centred on the screen, as wide as the speed on its left and the gauge on its right allow.
+        double middle = width / 2, half = Math.Max(0, Math.Min(GunsMaxWidth / 2, Math.Min(middle - Gap - driving.Right, gauge.Left - Gap - middle)));
+        var guns = new Rect(middle - half, rowTop, 2 * half, rowHeight);
 
         var pause = new Rect(width - Margin - MinButton, Margin, MinButton, MinButton);
         return [("pause", pause), ("switch", swap), ("fire", fire), ("guns", guns), ("gauge", gauge)];

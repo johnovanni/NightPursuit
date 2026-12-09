@@ -2,7 +2,10 @@ using NightPursuit.Render;
 
 namespace NightPursuit.Phone;
 
-/// <summary>The words the play view shows on the phone: no keyboard hints, the phone's controls in the help box, tap to skip the finale.</summary>
+/// <summary>
+/// The words the play view shows on the phone: no keyboard hints, the phone's controls in the help box and at the top left
+/// (in place of the throttle control's key help), tap to skip the finale.
+/// </summary>
 public static class PhoneLabels
 {
     public static ControlLabels Labels { get; } = new(
@@ -17,5 +20,11 @@ public static class PhoneLabels
             "PAUSE: TOP RIGHT",
             "Tilt away to start.",
         ],
-        FinaleSkipHint: "TAP TO SKIP");
+        FinaleSkipHint: "TAP TO SKIP",
+        ControlLines:
+        [
+            "CONTROL  TILT",
+            "TILT AWAY: GAS    TILT BACK: BRAKE",
+            "TURN THE PHONE TO STEER",
+        ]);
 }
