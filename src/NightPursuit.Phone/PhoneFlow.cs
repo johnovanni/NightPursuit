@@ -121,7 +121,7 @@ public sealed class PhoneFlow
         set => Change(ref _buildVersion, value);
     }
 
-    /// <summary>The page runs on an iPhone: the SOUND row says the silent switch mutes it.</summary>
+    /// <summary>The page runs on an iPhone: the SOUND row says it plays in Silent Mode (D274).</summary>
     public bool IsIPhone
     {
         get => _isIPhone;

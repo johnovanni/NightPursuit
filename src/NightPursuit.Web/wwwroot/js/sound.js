@@ -5,8 +5,8 @@
 // and the game plays on silently; nothing here may stop the game.
 //
 // A browser lets a page start sound only from a tap: unlock() is called from the hold screen's tap (screens.js) and the
-// SOUND toggle's (menus.js). iPhone: the audio session is "ambient", so the silent switch mutes it all and other apps'
-// sound goes on.
+// SOUND toggle's (menus.js). iPhone: the audio session is "playback", so with SOUND on the game is heard even in Silent
+// Mode (the owner keeps the phone silent; D274), and other apps' sound pauses while it plays.
 
 /** The music the report names (PhoneMusic in C#): 0 none, 1 the theme, 2 the boss's. */
 const MUSIC_FILES = [null, 'music/theme.mp3', 'music/boss.mp3'];
@@ -68,7 +68,7 @@ export function initSound({ R, cueFiles, onFailed, holdScreen }) {
     s.files = cueFiles ?? [];
     s.onFailed = onFailed;
     s.holdScreen = holdScreen ?? -1;
-    setAmbient();
+    setPlayback();
     // Hidden (another app, the phone locked): the browser may keep the audio running, and with no frames the engine and the
     // music would go on. Everything stops; the next frame with sound on starts it again (and the return to play goes
     // through the hold screen, whose tap unlocks again where the browser wants a tap).
@@ -77,16 +77,19 @@ export function initSound({ R, cueFiles, onFailed, holdScreen }) {
     });
 }
 
-/** iPhone's audio session: "ambient" follows the silent switch and mixes with other apps' sound. Elsewhere nothing. */
-function setAmbient() {
+/**
+ * iPhone's audio session: "playback" plays through Silent Mode (D274; "ambient" would let Silent Mode mute it all), and
+ * pauses other apps' sound while the game's plays. Sound plays only when the player has turned SOUND on. Elsewhere nothing.
+ */
+function setPlayback() {
     try {
-        if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient';
+        if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
     } catch { /* not settable: the browser's own default */ }
 }
 
 /**
  * From a tap (it must be called inside the tap's handler): starts sound where it is on. Resumes (or first makes) the
- * AudioContext, sets the audio session, readies the two music elements for playing later without a tap (iPhone), and
+ * AudioContext, sets the audio session (playback), readies the two music elements for playing later without a tap (iPhone), and
  * starts loading and decoding the effects once.
  * @param {{ toggle?: boolean }} opts toggle: the SOUND row was just tapped (after the game saw the tap). The latest
  *   report still has the setting from before the tap, so sound is being turned on when it says off; that tap is also a
@@ -100,7 +103,7 @@ export function unlock({ toggle = false } = {}) {
         s.tell = false;
         if (s.buffers && s.loaded === 0 && !s.loading) s.buffers = null;   // every effect failed: load them again
     }
-    setAmbient();
+    setPlayback();
     try {
         if (!s.ctx) build();
         if (s.ctx.state !== 'running') s.ctx.resume().catch(err => fail('the audio could not resume', err));

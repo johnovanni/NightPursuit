@@ -2216,8 +2216,8 @@ the service worker). Nothing below has been tried on a phone. Do the first four 
    above about 8 ms or FRAME above about 12 ms, the next step is WebAssembly AOT (needs `dotnet workload install
    wasm-tools`, which needs your OK). Try `?glow=light` and `?glow=nohalo` too.
 5. **Sound** (turn SOUND on in SETTINGS; it is off by default). The first tap after that downloads the music (about 2.3 MB).
-   Play mission 1 to its boss, the Black Heron: does the music change when it appears? Do the effects play with Silent Mode
-   off and stop with it on (set with the Action button or Control Center; the page asks for "ambient" sound)? Does sound go quiet when you lock the phone or switch
+   Play mission 1 to its boss, the Black Heron: does the music change when it appears? Do the music and the effects play with
+   Silent Mode both off and on (set with the Action button or Control Center; the page asks for "playback" sound, D274)? Does sound go quiet when you lock the phone or switch
    apps, and come back after RESUME? Music from the offline copy (Airplane Mode, sound on) has never been tried on Safari.
 6. **Safari's motion permission:** does the prompt appear on the first tap, and does Allow work? What shows if you tap
    Don't Allow (the page should say motion is not available and not start)?
@@ -2391,7 +2391,7 @@ line in sound.js.
 
 **D265. How the page plays sound (Task 10).** (1) A tap starts sound only where it is on: the hold screen's tap when
 SOUND is on, and the SOUND toggle when it turns sound on (after the game has seen the tap, so a failure is said after the
-toggle's new try, D261). That tap makes or resumes the AudioContext, sets the iPhone audio session to "ambient", starts
+toggle's new try, D261). That tap makes or resumes the AudioContext, sets the iPhone audio session to "ambient" (since D274, "playback"), starts
 the effects loading once, and plays each music element for a moment behind a zero gain ("primes" it), because iPhone
 lets an element play without a tap only once a tap has started it; this starts fetching both tracks then. (2) With sound
 off for 0.15 s, or the page hidden, the music is paused and the AudioContext suspended (battery; no engine drone behind
@@ -2508,3 +2508,10 @@ the game, are. *Cost to change:* none (the workflow could write the hash after i
 phone project's `Directory.Build.props` number while the Windows game is v0.9.0, so it misled. `GameInterop.VersionLine` now
 returns "BUILD <first 7 places of the commit>", or null (no footer) when the build has no commit (a development build).
 *Cost to change:* none.
+
+**D274. With SOUND on, the iPhone plays the game's sound in Silent Mode (owner's choice, 2026-12-09).** The page had
+asked for the "ambient" audio session, so Silent Mode muted the music and the effects. The owner keeps the phone in
+Silent Mode and heard nothing with SOUND ON. They chose "play through it". The page now asks for "playback": Silent Mode
+no longer mutes the game, and other apps' sound (a podcast, music) pauses while the game plays. Sound is still off until
+the player turns it on in SETTINGS, so a game started in a quiet room stays silent. The SOUND row's iPhone line says
+"PLAYS IN SILENT MODE" (it said "SILENT MODE MUTES IT"). *Cost to change:* one word in sound.js and that line.

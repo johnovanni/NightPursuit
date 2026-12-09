@@ -1047,7 +1047,7 @@ public class PhoneFlowTests
         Assert.Equal(["sound", "music:-", "music:+", "effects:-", "effects:+", "steering:-", "steering:+", "pedals:-", "pedals:+",
             "lighter", "shake", "back"], Ids(f));
         f.IsIPhone = true;
-        Assert.Equal("SILENT MODE MUTES IT", f.Model.Settings[0].Line);
+        Assert.Equal("PLAYS IN SILENT MODE", f.Model.Settings[0].Line);
     }
 
     [Theory]
