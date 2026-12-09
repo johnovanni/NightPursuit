@@ -4,6 +4,9 @@
     <RootNamespace>NightPursuit.Phone</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="NightPursuit.Phone.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\NightPursuit.Core\NightPursuit.Core.csproj" />
     <ProjectReference Include="..\NightPursuit.Render\NightPursuit.Render.csproj" />
   </ItemGroup>

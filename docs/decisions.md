@@ -1900,3 +1900,107 @@ a problem in the phone work cannot hold up or undo the renderer move. The releas
 **Checks only you can do (Task 4).** Play the Proving Ground once on Windows
 (`dotnet run -c Release --project src/NightPursuit.App -- --mission proving-ground`) and see that it looks and feels as
 before. The game was not launched in this task; the proof above is from the rendered frames and the performance run only.
+
+Tasks 6 to 8 of the phone plan (branch `phone-2-web`): the tilt mapping and weapon buttons, the command recorder, and the
+session that plays the Proving Ground on the phone.
+
+**D213. The phone draws text in the system monospace font, at Consolas's width.** The design said to bundle a free font.
+Instead the phone uses the monospace font every phone already has (Menlo on iPhone, Roboto Mono or Droid Sans Mono on
+Android, all 0.6 em per character) at the size × 0.5498 / 0.6, so every string is exactly as wide as Consolas makes it on
+Windows and the HUD lays out the same. No download and no licence. The letters look a little different from Consolas.
+*Cost to change:* small (swap the font name and the advance constant).
+
+**D214. Pens are written into the command buffer with each stroke.** The recorder writes a pen's width, colour, caps, join
+and dashes with every line instead of a per-frame pen table. A table would still need one lookup per stroke in JavaScript,
+and the extra numbers are at most a few hundred KB a frame, copied once. Revisit if the copy shows up when measuring speed.
+*Cost to change:* small.
+
+**D215. The tilt mapping works out which way the phone reports gravity when you calibrate.** Browsers have disagreed about
+the sign of `accelerationIncludingGravity`. Held like a wheel, the phone keeps the picture upright, so "up" must point up
+the screen; if it points down at calibration, every later reading is turned round. Gas and brake then come out the right
+way on either kind of browser. (A phone calibrated with its picture upside down cannot happen with auto-rotate.)
+*Cost to change:* small.
+
+**D216. No fallback to orientation angles.** The design said to use orientation angles where motion events are not
+available. Every current iPhone and Android phone sends motion events, so the page only reads those; a phone without them
+is told that motion is not available, and play does not start. *Cost to change:* small (add a second reader).
+
+**D217. Phone text measures as WPF does: trailing spaces left out of the width.** `MonoFont.Measure` now gives a width
+without trailing spaces (as `FormattedText.Width`) and keeps them in `WidthIncludingTrailingWhitespace`, so right-aligned and
+centred text with trailing spaces lines up as on Windows. *Cost to change:* none.
+
+**D218. The HUD rectangles are the last drawn frame's.** `FrameRenderer.HudRects()` (no longer given the frame state) is
+empty before the first frame and after a frame that drew no HUD (no run, or a view under 50 pixels). Whether the boss bar,
+the weapon panel and the help box are in it is decided when the frame is drawn, not when asked. It now also names
+"driving" (the speed and the other hood readouts), "left arrow" and "right arrow" (where the warning chevrons appear) and
+"help" (while it shows), so the phone's layout check covers everything a button could hide. `FrameRenderer.PanelRects`
+gives the ones that follow from the size alone, for placing buttons before a frame is drawn. *Cost to change:* none.
+
+**D219. `pixelsPerDip` stays, documented; the layout lets go of each frame's surface.** The value is kept in `HudLayout.Dpi`
+for the host but changes nothing (the surface measures text for its own screen). At the end of every frame the layout
+drops its drawing surface, so nothing keeps it alive and nothing can measure with a stale one. Windows is unchanged: both
+are bookkeeping. *Cost to change:* none.
+
+**D220. The phone's HUD text size: 12 pixels where it can.** `TextScale = clamp(12 / (13 × K), 1, 2)`, so text at the HUD's
+usual 13 units comes out at 12 CSS pixels:
+
+| Screen | K | TextScale | 13-unit text |
+|---|---|---|---|
+| 956×440 (your iPhone 18 Pro Max) | 0.6111 | 1.5105 | 12.0 px |
+| 932×430 | 0.5972 | 1.5456 | 12.0 px |
+| 844×390 | 0.5417 | 1.7041 | 12.0 px |
+| 800×360 | 0.5000 | 1.8462 | 12.0 px |
+| 568×320 | 0.4438 | 2 (the cap) | 11.5 px |
+
+*Cost to change:* none (one formula).
+
+**D221. The phone's HUD leaves room for its buttons (this settles D208).** The phone's `HudProfile` leaves out the weapon
+panel (SWITCH and FIRE show the weapon and its count); with no panel, the help box centres in the freed room and the left
+warning arrow sits level with the right one. It also leaves out the pedal bars, the speed bar, the steering bar and the
+nose and status lines on the hood: the tilt gauge shows steering, gas and brake, and the hood keeps the speed and "MPH"
+where Windows has them. (With them, nothing fits beside the radar on the smaller phones; and on the phone they would have
+said "STICK", and a status line can only say OFF ROAD, which the big banner already says.) The top-right readouts end
+60 pixels in from the right edge, so PAUSE fits in the corner. Windows keeps the full profile and draws exactly as before.
+*Cost to change:* small.
+
+**D222. Where the moved readouts would touch the mirror or the boss bar, those give way.** With the readouts moved in,
+on the smallest phone (568×320) the armor row would run under the mirror, so the mirror is drawn smaller there (0.77 of its
+size) until it clears the readouts; on every other size the mirror is full size. On the phone the boss bar also stops short
+of the readouts' label column (at 800×360 it would cover the A of ARMOR), never narrower than its normal-text width. Known
+and left: at 568×320, during the boss fight, the boss bar still covers the readouts' ARMOR and SPARE CARS labels (it already
+did before this change); only a smaller text size there would fix it, and the formula above caps it at 2.
+*Cost to change:* small.
+
+**D223. Where the phone's buttons go (`PhoneLayout.Buttons`).** PAUSE 44×44 in the top-right corner. SWITCH over FIRE at
+the bottom left, 104 to 136 wide (room for "DROP CALTROPS"). Along the bottom, the row of FIRE, GUNS and the tilt gauge fills
+the hood's strip, so it never covers the centred messages and boxes (busted, boss escaping, finale skip, notice), which all
+end above the hood. GUNS sits just right of the speed rather than exactly in the middle, so the speed stays readable where
+it always is; the gauge sits just left of the radar. In CSS pixels (x, y, width, height):
+
+| Screen | PAUSE | SWITCH | FIRE | GUNS | gauge |
+|---|---|---|---|---|---|
+| 956×440 | 904, 8, 44, 44 | 8, 326, 124, 44 | 8, 378, 124, 54 | 519, 378, 160, 54 | 750, 378, 67, 54 |
+| 932×430 | 880, 8, 44, 44 | 8, 318, 121, 44 | 8, 370, 121, 52 | 506, 370, 160, 52 | 731, 370, 65, 52 |
+| 844×390 | 792, 8, 44, 44 | 8, 283, 110, 44 | 8, 335, 110, 47 | 462, 335, 160, 47 | 661, 335, 59, 47 |
+| 800×360 | 748, 8, 44, 44 | 8, 258, 104, 44 | 8, 310, 104, 44 | 439, 310, 160, 44 | 629, 310, 56, 44 |
+| 568×320 | 516, 8, 44, 44 | 8, 223, 104, 44 | 8, 275, 104, 44 | 321, 275, 92, 44 | 421, 275, 44, 44 |
+
+A test checks at all five sizes that no button overlaps another or any HUD rectangle (help showing, and in the boss fight)
+and that all are on screen and at least 44×44. Known and left: at 568×320 an announcement banner's dark box reaches under
+the left end of SWITCH (its words do not). The plan's iPhone sizes are whole screens; if the page keeps clear of the iPhone's
+rounded corners and camera (its "safe area"), the page passes the smaller visible size and the layout follows it.
+*Cost to change:* small.
+
+**D224. Phone session calls.** The help shows until the first gas tilt over 0.2, as on Windows, and not again after a
+restart (Windows does not show it again either). PAUSE also holds a respawn: Core cannot pause one, so the session stops
+updating until RESUME. RESTART works from the pause menu and the result (PLAY AGAIN); while driving it does nothing, so
+Core's keyboard hint ("PRESS P TO PAUSE, THEN R TO RESTART") never shows on the phone; paused during a respawn, Core's
+"RESTART AFTER THE RESPAWN" shows when play resumes. FIRE acts only in play and only when the weapon is ready (a tap
+during the cooldown does nothing, rather than a "NOT READY" message). The end overlay says MISSION COMPLETE (with the
+boss destroyed, the Windows bonus lines and the score), GAME OVER ("YOUR LAST CAR WAS WRECKED" and the final score) or
+MISSION FAILED ("THE BOSS ESCAPED" and the score). A frame time that is not a number, or below 0, counts as 0.
+*Cost to change:* small.
+
+**D225. The phone tests run one at a time.** The renderers keep a little static state (the glow setting, the boss bar's
+hit flash, the help's longest line), so two tests drawing at once could disturb each other; the phone test project turns off
+parallel tests. It takes about 2 seconds. *Cost to change:* none.
