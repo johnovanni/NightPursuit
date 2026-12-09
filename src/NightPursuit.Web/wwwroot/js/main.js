@@ -284,8 +284,14 @@ function step(t) {
  */
 export function replayFrame(memory, strings) {
     if (strings) frameStrings = strings;
-    // _unsafe_create_view is the runtime's no-copy view; slice() (one copy) is the fallback should it ever go away.
-    const d = typeof memory._unsafe_create_view === 'function' ? memory._unsafe_create_view() : memory.slice();
+    // _unsafe_create_view is the runtime's no-copy view; slice() (one copy) is the fallback should it ever go away
+    // or throw. The view is valid only during this call (see above), so it is never kept.
+    let d;
+    try {
+        d = typeof memory._unsafe_create_view === 'function' ? memory._unsafe_create_view() : memory.slice();
+    } catch {
+        d = memory.slice();
+    }
     const t0 = performance.now();
     replayed.ops = replay(ctx, d, frameStrings, view.dpr);
     replayed.ms = performance.now() - t0;
