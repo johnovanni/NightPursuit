@@ -244,48 +244,6 @@ public sealed class PhoneSession
     /// <summary>The controls help is showing (until the first gas; in the campaign's first mission and in practice).</summary>
     public bool ShowHelp => _helpShowing;
 
-    /// <summary>The result overlay's title, or "" while the mission is not over. Stage 1's page only (PhoneFlow builds results).</summary>
-    public string ResultTitle => Run.State switch
-    {
-        RunState.Completed => "MISSION COMPLETE",
-        RunState.GameOver => "GAME OVER",
-        RunState.Escaped => "MISSION FAILED",
-        _ => "",
-    };
-
-    /// <summary>The result overlay's lines: what happened, the bonus and the score. Empty while the mission is not over.</summary>
-    public string[] ResultLines
-    {
-        get
-        {
-            var w = Run.World;
-            switch (Run.State)
-            {
-                case RunState.Completed:
-                {
-                    var lines = new List<string>();
-                    var def = _game.Mission;
-                    if (def.Boss is { } boss) lines.Add($"{boss.Name.ToUpperInvariant()} DESTROYED");
-                    var bonus = MissionBonus.For(def, w.Player.Armor, w.Player.CarsLost > 0);
-                    lines.Add(BonusLine("MISSION BONUS", bonus.Base));
-                    lines.Add(BonusLine($"ARMOR LEFT {bonus.ArmorLeft} X 10", bonus.ArmorPoints));
-                    lines.Add(BonusLine(bonus.NoCarLost ? "NO CAR LOST" : "A CAR WAS LOST", bonus.CleanPoints));
-                    lines.Add($"SCORE {w.Score + bonus.Total:00000}");
-                    return [.. lines];
-                }
-                case RunState.GameOver:
-                    return ["YOUR LAST CAR WAS WRECKED", $"FINAL SCORE {w.Score:00000}"];
-                case RunState.Escaped:
-                    return ["THE BOSS ESCAPED", $"SCORE {w.Score:00000}"];
-                default:
-                    return [];
-            }
-        }
-    }
-
-    // As the Windows result screen: the label in a 22-place column, the amount right-aligned in 6 (the page uses a monospaced font).
-    static string BonusLine(string label, int points) => label.PadRight(22) + ("+" + points).PadLeft(6);
-
     /// <summary>The HUD's rectangles in the latest frame (see <see cref="FrameRenderer.HudRects"/>), for the page's layout check.</summary>
     public IReadOnlyList<(string Name, Rect Bounds)> HudRects => _renderer.HudRects();
 

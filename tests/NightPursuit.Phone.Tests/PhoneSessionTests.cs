@@ -46,8 +46,6 @@ public class PhoneSessionTests
         Assert.True(s.FireReady);
         Assert.Equal(0, s.GunHeat);
         Assert.False(s.GunsLocked);
-        Assert.Equal("", s.ResultTitle);
-        Assert.Empty(s.ResultLines);
     }
 
     [Fact]
@@ -278,13 +276,17 @@ public class PhoneSessionTests
     }
 
     [Fact]
-    public void FrameReport_HasTheFramesNumbers()
+    public void FrameReport_HasTheSessionsNumbers()
     {
-        var s = NewSession();
+        var f = PhoneFlowTests.NewFlow(practice: "proving-ground");
+        PhoneFlowTests.ToPlay(f);
+        var s = f.Session!;
+        var sound = new PhoneSound();
         var tilt = new TiltReading(0.5, 0.25, 0, 12, 8);
-        s.Frame(Frame60, tilt, false, W, H);
+        f.Frame(Frame60, tilt, false, W, H);
+        sound.Update(f, Frame60);
         var report = new double[FrameReport.Length];
-        FrameReport.Write(s, tilt, report);
+        FrameReport.Write(f, sound, tilt, report);
         Assert.Equal((int)PhoneState.Playing, report[FrameReport.State]);
         Assert.Equal(12, report[FrameReport.WheelDeg]);
         Assert.Equal(8, report[FrameReport.PitchDeg]);
@@ -299,10 +301,10 @@ public class PhoneSessionTests
         Assert.Equal(s.LabelsVersion, report[FrameReport.LabelsVersion]);
 
         s.Pause();
-        s.Frame(Frame60, tilt, false, W, H);
-        FrameReport.Write(s, tilt, report);
+        f.Frame(Frame60, tilt, false, W, H);
+        FrameReport.Write(f, sound, tilt, report);
         Assert.Equal((int)PhoneState.Paused, report[FrameReport.State]);
-        Assert.Throws<ArgumentException>(() => FrameReport.Write(s, tilt, new double[FrameReport.Length - 1]));
+        Assert.Equal((int)PhoneScreen.Pause, report[FrameReport.Screen]);
     }
 
     [Fact]
@@ -469,10 +471,9 @@ public class PhoneSessionTests
         Assert.Contains("TAP TO SKIP", s.Strings);
         s.SkipFinale();
         Assert.Equal(PhoneState.Completed, s.State);
-        Assert.Equal("MISSION COMPLETE", s.ResultTitle);
-        Assert.Contains("GLASS WASP DESTROYED", s.ResultLines);
-        Assert.Contains(s.ResultLines, l => l.StartsWith("SCORE "));
-        Assert.Contains(s.ResultLines, l => l.StartsWith("ARMOR LEFT "));
+        s.Frame(Frame60, Tilt(), false, W, H);   // the game counts the bonus (the flow shows the result: PhoneScreensTests)
+        Assert.Equal(GameStage.MissionComplete, s.Game.Stage);
+        Assert.NotNull(s.Game.LastBonus);
     }
 
     [Fact]
@@ -492,15 +493,11 @@ public class PhoneSessionTests
         s.Run.World.Score = 1234;
         s.Run.ForceStateForDiagnostics(RunState.GameOver);
         Assert.Equal(PhoneState.GameOver, s.State);
-        Assert.Equal("GAME OVER", s.ResultTitle);
-        Assert.Contains("FINAL SCORE 01234", s.ResultLines);
         s.Restart();   // PLAY AGAIN
         Assert.Equal(PhoneState.Playing, s.State);
 
         s.Run.ForceStateForDiagnostics(RunState.Escaped);
         Assert.Equal(PhoneState.Escaped, s.State);
-        Assert.Equal("MISSION FAILED", s.ResultTitle);
-        Assert.Contains("THE BOSS ESCAPED", s.ResultLines);
     }
 
     [Fact]

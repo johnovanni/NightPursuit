@@ -1,17 +1,25 @@
-// The page's screens: start (and RECENTER), the motion-sensor messages, the pause menu, the result and the finale's
-// tap to skip. Every change of state is shown in words: nothing on the phone depends on sound.
+// The page's own screens: the hold screen (before each mission, and for RECENTER), the motion-sensor messages, why the
+// game paused, and the finale's tap to skip. The menus (title, briefing, pause, results…) are drawn from the game's
+// screen model by menus.js. Every change of state is shown in words: nothing on the phone depends on sound.
 
 // Imported with this module's own ?v= (the build's version, from Program.cs), so every module comes from the same build.
-const { reading, requestMotion, sim } = await import(`./controls.js${new URL(import.meta.url).search}`);
+const V = new URL(import.meta.url).search;
+const [{ reading, requestMotion, sim }, { GHOST_CLICK_MS }] = await Promise.all(
+    [import(`./controls.js${V}`), import(`./menus.js${V}`)]);
 
-// PhoneState (C#): the numbers GameInterop.State returns.
-export const S = { Playing: 0, Paused: 1, Respawning: 2, Finale: 3, Completed: 4, GameOver: 5, Escaped: 6 };
-const isOver = s => s === S.Completed || s === S.GameOver || s === S.Escaped;
+// PhoneState (C#): the numbers GameInterop.State and the report's State give; -1 with no mission.
+export const S = { None: -1, Playing: 0, Paused: 1, Respawning: 2, Finale: 3, Completed: 4, GameOver: 5, Escaped: 6 };
+
+// PhoneScreen (C#): the report's Screen. Change the two together.
+export const SCREEN = {
+    Title: 0, NewGameCheck: 1, Briefing: 2, Hold: 3, Play: 4, Pause: 5, QuitCheck: 6, Result: 7, Initials: 8,
+    HighScores: 9, Settings: 10,
+};
 
 export const HOLD_TO_START = 'HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO START';
 export const HOLD_TO_RESUME = 'HOLD THE PHONE THE WAY YOU WANT TO DRIVE — TAP TO RESUME';
 
-/** What the start screen says when the phone cannot steer. */
+/** What the hold screen says when the phone cannot steer. */
 export const MOTION_MESSAGES = {
     waiting: 'WAITING FOR THE MOTION SENSOR…',
     denied:
@@ -35,6 +43,7 @@ export const MOTION_MESSAGES = {
 /** What the hold screen says when the phone is held too flat to take as the straight-ahead (TiltMapper.MinUpright). */
 export const TOO_FLAT = 'HOLD THE PHONE MORE UPRIGHT, THEN TAP.';
 
+/** Why the game paused: shown on the pause menu (the model's own lines are the mission's). */
 export const PAUSE_NOTES = {
     button: '',
     hidden: 'PAUSED WHILE YOU WERE AWAY FROM THE GAME.',
@@ -42,58 +51,49 @@ export const PAUSE_NOTES = {
     stalled: 'NO MOTION READINGS — TAP RESUME.',
 };
 
+/** Under a grayed-out RESTART (practice, during a respawn). */
+export const RESTART_NOTE = 'RESTART WORKS ONCE THE NEW CAR IS ON THE ROAD.';
+
 /**
- * Pauses after which the motion sensor and the straight-ahead cannot be trusted: RESUME (and RESTART, PLAY AGAIN) then go
- * through the hold screen, which asks for motion again, waits for a reading and takes a new straight-ahead.
+ * Pauses after which the motion sensor and the straight-ahead cannot be trusted: going back to play (RESUME, RESTART,
+ * PLAY AGAIN) then goes through the hold screen, which asks for motion again, waits for a reading and takes a new
+ * straight-ahead.
  */
 const RECENTER_AFTER = new Set(['hidden', 'stalled']);
 
 const el = id => document.getElementById(id);
 
 /**
- * How long an overlay ignores taps after it appears. iPhone Safari sends a tap's click after the finger lifts, so the
- * tap that ended the game (a finale skip) or opened a menu could otherwise land on the overlay's button underneath it.
- */
-const GHOST_CLICK_MS = 400;
-
-/**
- * @param {object} app  { game, onStarted(), clearHeld() } from main.js
+ * @param {object} app  { game, clearHeld() } from main.js
  */
 export function initScreens(app) {
     const { game } = app;
-    let mode = 'start';        // the hold screen's purpose: 'start' or 'recenter'
+    let mode = 'start';        // the hold screen's purpose: 'start' (the report's Screen is Hold) or 'recenter'
+    let recentering = false;   // RECENTER (or a return to play after RECENTER_AFTER) is waiting for its tap
     let asking = false;        // waiting for the motion sensor
     let pauseNote = '';
-    let resultShown = false;
     let mustRecenter = false;  // the next return to play goes through the hold screen (RECENTER_AFTER)
-    const shownAt = { start: 0, pauseMenu: 0, result: 0 };   // when each overlay last appeared
-
-    /** Shows or hides an overlay, noting when it appears. */
-    const setShown = (id, on) => {
-        const node = el(id);
-        if (on && node.hidden) shownAt[id] = performance.now();
-        node.hidden = !on;
-    };
-    /** A click on an overlay that just appeared is ignored (GHOST_CLICK_MS). */
-    const tooSoon = id => performance.now() - shownAt[id] < GHOST_CLICK_MS;
-
-    const showHold = which => {
-        mode = which;
-        el('startText').textContent = which === 'start' ? HOLD_TO_START : HOLD_TO_RESUME;
-        setNote('', false);
-        setShown('start', true);
-        setShown('pauseMenu', false);
-    };
+    let shownAt = 0;           // when the hold screen last appeared
 
     const setNote = (text, bad) => {
         el('startNote').textContent = text;
         el('startNote').classList.toggle('bad', !!bad);
     };
 
-    // The start tap (a click: iPhone Safari asks for motion access only from a tap). Calibrates on the tap.
+    const showHold = which => {
+        mode = which;
+        el('startText').textContent = which === 'start' ? HOLD_TO_START : HOLD_TO_RESUME;
+        setNote('', false);
+        if (el('start').hidden) shownAt = performance.now();
+        el('start').hidden = false;
+        app.clearHeld();
+    };
+
+    // The hold screen's tap (a click: iPhone Safari asks for motion access only from a tap). Calibrates on the tap; a good
+    // calibration starts the mission (the flow's "hold" tap) or, for RECENTER, resumes it (the flow notices next frame).
     el('start').addEventListener('click', async e => {
         e.preventDefault();
-        if (asking || tooSoon('start')) return;
+        if (asking || performance.now() - shownAt < GHOST_CLICK_MS) return;
         asking = true;
         const pending = requestMotion();   // called before anything else is awaited, so Safari counts it as the tap's
         if (!sim.on) setNote(MOTION_MESSAGES.waiting, false);
@@ -111,39 +111,47 @@ export function initScreens(app) {
         el('start').hidden = true;
         setNote('', false);
         mustRecenter = false;
-        if (mode === 'recenter') game.Resume();
-        else app.onStarted();
+        if (mode === 'recenter') {
+            recentering = false;
+            game.Resume();
+        } else {
+            game.Tap('hold');
+        }
+        app.onHoldDone?.();
     });
 
-    el('resume').addEventListener('click', () => {
-        if (tooSoon('pauseMenu')) return;
-        if (mustRecenter) { showHold('recenter'); return; }   // its tap resumes
-        game.Resume();
-        el('pauseMenu').hidden = true;
-    });
-    el('recenter').addEventListener('click', () => { if (!tooSoon('pauseMenu')) showHold('recenter'); });
-    el('restart').addEventListener('click', () => {
-        if (tooSoon('pauseMenu') || !game.CanRestart()) return;
-        game.Restart();
-        el('pauseMenu').hidden = true;
-        if (mustRecenter) showHold('recenter');   // the road stands still behind it until its tap
-    });
-    el('again').addEventListener('click', () => {
-        if (tooSoon('result')) return;
-        game.Restart();
-        el('result').hidden = true;
-        resultShown = false;
-        if (mustRecenter) showHold('recenter');
-    });
-
-    showHold('start');
+    // ?tilt=sim: Enter taps the hold screen too (the arrow keys still turn the phone there).
+    if (sim.on) {
+        window.addEventListener('keydown', e => {
+            if (e.repeat || e.key !== 'Enter' || el('start').hidden) return;
+            e.preventDefault();
+            el('start').click();
+        });
+    }
 
     return {
-        /** The hold screen is up (start or RECENTER): the game is not advanced behind it. */
+        /** The hold screen is up (a mission's start or RECENTER): the game is not advanced behind it. */
         get holding() { return !el('start').hidden; },
 
-        /** A start or RECENTER tap is waiting for the motion sensor. */
+        /** A hold-screen tap is waiting for the motion sensor. */
         get asking() { return asking; },
+
+        /** Why the game paused, for the pause menu ('' when it was the PAUSE button). */
+        get pauseNote() { return pauseNote; },
+
+        /** The next return to play must go through the hold screen (after RECENTER_AFTER). */
+        get mustRecenter() { return mustRecenter; },
+
+        /** RECENTER, or a return to play after RECENTER_AFTER: the hold screen; its tap calibrates and resumes. */
+        recenter() {
+            recentering = true;
+            showHold('recenter');
+        },
+
+        /** The model's notice on the hold screen (a problem raised on the way there), or ''. */
+        setHoldNotice(text) {
+            if (el('holdNotice').textContent !== text) el('holdNotice').textContent = text;
+        },
 
         /** Pauses play, saying why (PAUSE_NOTES). After RECENTER_AFTER reasons, play resumes through the hold screen. */
         pause(reason) {
@@ -152,36 +160,17 @@ export function initScreens(app) {
                 game.Pause();
                 pauseNote = PAUSE_NOTES[reason] ?? '';
             }
-            if (RECENTER_AFTER.has(reason)) mustRecenter = true;   // also when already paused or over
+            if (RECENTER_AFTER.has(reason)) mustRecenter = true;   // also when already paused, over, or on a menu
             app.clearHeld();
         },
 
-        /** Shows the overlay the session's state calls for. Called each frame. */
-        update(state) {
-            const holding = !el('start').hidden;
-            const paused = state === S.Paused && !holding;
-            if (paused !== !el('pauseMenu').hidden) setShown('pauseMenu', paused);
-            if (paused) {
-                if (el('pauseNote').textContent !== pauseNote) el('pauseNote').textContent = pauseNote;
-                const can = game.CanRestart();
-                el('restart').disabled = !can;
-                const note = can ? '' : 'RESTART WORKS ONCE THE NEW CAR IS ON THE ROAD.';
-                if (el('restartNote').textContent !== note) el('restartNote').textContent = note;
-            } else if (pauseNote && state !== S.Paused) {
-                pauseNote = '';
-            }
-
-            const over = isOver(state);
-            if (over && !resultShown) {
-                el('resultTitle').textContent = game.ResultTitle();
-                el('resultLines').textContent = game.ResultLines().join('\n');
-                setShown('result', true);
-                resultShown = true;
-                app.clearHeld();
-            } else if (!over && resultShown) {
-                el('result').hidden = true;
-                resultShown = false;
-            }
+        /** Shows or hides the hold screen as the report's Screen (and RECENTER) say. Called each frame. */
+        update(screen, state) {
+            if (recentering && screen !== SCREEN.Play && screen !== SCREEN.Pause) recentering = false;
+            const want = screen === SCREEN.Hold || recentering;
+            if (want && el('start').hidden) showHold(screen === SCREEN.Hold ? 'start' : 'recenter');
+            else if (!want && !el('start').hidden) el('start').hidden = true;
+            if (pauseNote && state !== S.Paused) pauseNote = '';
         },
     };
 }
@@ -192,7 +181,7 @@ export function initScreens(app) {
 export function wireFinaleSkip(stage, game) {
     stage.addEventListener('pointerdown', e => {
         if (game.State() !== S.Finale) return;
-        if (e.target instanceof Element && e.target.closest('#pause, .screen')) return;
+        if (e.target instanceof Element && e.target.closest('#pause, .screen, #menu')) return;
         game.SkipFinale();
     }, { capture: true });
 }

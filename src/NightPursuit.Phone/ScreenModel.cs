@@ -22,7 +22,7 @@ public sealed record SettingRow(string Id, string Label, string Value, string? L
 /// What the page shows for the current screen (§6.2), built by <see cref="PhoneScreens"/>. The title is drawn amber. The
 /// briefing's columns are plain lines: <see cref="Left"/> is MISSION n OF 6 (cyan), the briefing text, the LOADOUT, ROAD,
 /// TRAFFIC and POLICE lines, then SCORE and SPARE CARS (cyan); <see cref="Right"/> is the BOSS line (white, bold), the
-/// phases and the missile warning (amber), or the NO BOSS line.
+/// phases (white) and the missile warning (amber), as Windows' briefing, or the NO BOSS line (white, bold).
 /// </summary>
 public sealed class ScreenModel
 {

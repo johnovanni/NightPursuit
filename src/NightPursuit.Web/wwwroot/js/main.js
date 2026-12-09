@@ -1,13 +1,15 @@
 // The phone version of Night Pursuit: the page around the game. The game runs in C# (GameInterop.cs); each animation
-// frame this passes it the time, the tilt and GUNS, and replays the drawing it records on the canvas (render.js).
+// frame this passes it the time, the tilt and GUNS, replays the drawing it records on the canvas (render.js) and shows the
+// screen its report names: a menu drawn from the screen's model (menus.js), the hold screen (screens.js) or play.
 
 // Program.cs imports this module as main.js?v=<the build's version>; the other modules are imported with the same ?v=, so
 // a phone never runs this build's game with a module from its cache of an older build (D238). (Each module imports the
 // others the same way, so there is one copy of each.)
 const V = new URL(import.meta.url).search;
-const [{ replay }, { motion, reading, sim, touchButton, wireSimKeys }, { initScreens, wireFinaleSkip },
-    { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats }] = await Promise.all(
-    ['render', 'controls', 'screens', 'stats'].map(name => import(`./${name}.js${V}`)));
+const [{ replay }, { motion, reading, sim, touchButton, wireSimKeys }, { initScreens, wireFinaleSkip, RESTART_NOTE, S, SCREEN },
+    { bench, layoutCheck, resetStats, showStats, statsOn, statsSummary, updateStats },
+    { drawInto, initMenus, redrawScreen, renderScreen }] = await Promise.all(
+    ['render', 'controls', 'screens', 'stats', 'menus'].map(name => import(`./${name}.js${V}`)));
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -19,7 +21,7 @@ let game;                                   // exports.NightPursuit.Web.GameInte
 let canvas, ctx, gaugeCanvas, gaugeCtx;
 const view = { w: 0, h: 0, dpr: 1, left: 0, top: 0 };
 let screens;
-let started = false;                        // the first start tap has been made
+let screenNow = -1;                         // the report's Screen (SCREEN in screens.js)
 let glow = 0;
 let lastTime = null;
 let failed = false;
@@ -28,12 +30,19 @@ const CONTROL_IDS = ['pause', 'switch', 'fire', 'guns', 'gauge'];
 const shown = { switch: null, fire: null, ready: null, heat: null, locked: null };
 
 // FrameReport (C#): what the numbers game.Frame returns are. Change the two together.
-const R = { State: 0, WheelDeg: 1, PitchDeg: 2, Steer: 3, Gas: 4, Brake: 5, FireReady: 6, GunHeat: 7, GunsLocked: 8, UpdateMs: 9, DrawMs: 10, LabelsVersion: 11 };
+const R = {
+    State: 0, WheelDeg: 1, PitchDeg: 2, Steer: 3, Gas: 4, Brake: 5, FireReady: 6, GunHeat: 7, GunsLocked: 8, UpdateMs: 9,
+    DrawMs: 10, LabelsVersion: 11, Screen: 12, FlowVersion: 13, SoundOn: 14, MusicVolume: 15, EffectsVolume: 16, Music: 17,
+    MusicLevel: 18, MusicGeneration: 19, CueCount: 20, EngineOn: 21, Speed01: 22, Throttle01: 23, Punctured: 24,
+    OffRoad01: 25, Skid01: 26, Siren01: 27, SirenPan: 28, Whine01: 29, WhineCloseness01: 30, SteerFullDeg: 31,
+};
 const MAX_FRAME_SECONDS = 0.25;            // as Core's stall cap
 let latest = null;                          // the latest FrameReport
 const labels = { version: -1, sw: '', fire: '' };   // SWITCH's and FIRE's labels, fetched when their version changes
 let frameStrings = [];                      // the latest string table (C# sends it only when it changes)
 const replayed = { ops: 0, ms: 0, numbers: 0 };   // the latest replay, for ?stats
+let canvasClear = false;                    // the canvas has been cleared to black (no mission is being drawn)
+const menu = { version: -1, json: '', model: null };   // the screen's model, fetched when the report's FlowVersion changes
 
 export function start() {
     init().catch(err => {
@@ -48,6 +57,10 @@ async function init() {
     const exports = await getAssemblyExports('NightPursuit.Web.dll');
     game = exports.NightPursuit.Web.GameInterop;
 
+    // Asks the browser to keep the saved game and scores (Android Chrome may agree; its answer is not shown).
+    try { navigator.storage?.persist?.()?.catch?.(() => { /* not granted */ }); } catch { /* not available */ }
+    game.Boot(params.get('mission'), /iPhone|iPod/.test(navigator.userAgent));
+
     canvas = el('game');
     ctx = canvas.getContext('2d', { alpha: false });
     gaugeCanvas = el('gaugeCanvas');
@@ -58,7 +71,8 @@ async function init() {
 
     preventPageZoom();
     wireControls();
-    screens = initScreens({ game, onStarted, clearHeld });
+    screens = initScreens({ game, clearHeld, onHoldDone: syncMenu });
+    initMenus(sim.on);
     wireFinaleSkip(el('stage'), game);
     wireSimKeys(showSim);
     showSim();
@@ -77,13 +91,20 @@ async function init() {
         else wake.failed = false;
     });
     window.addEventListener('pagehide', () => pauseFor('hidden'));
-    // A tap is the surest moment to ask for the screen to stay on (a browser may want one): the start tap, and any tap
-    // (RESUME, PLAY AGAIN…) that leaves the game wanting it. Runs after the tapped button's own handler.
+    // A tap is the surest moment to ask for the screen to stay on (a browser may want one): the hold screen's tap, and any
+    // tap (RESUME, PLAY AGAIN…) that leaves the game wanting it. Runs after the tapped button's own handler.
     document.addEventListener('click', e => {
         if (wantAwake() || (e.target instanceof Element && e.target.closest('#start'))) keepAwake();
     });
 
-    window.nightLayoutCheck = () => layoutCheck({ game, view, controlIds: CONTROL_IDS, refreshLabels });
+    window.nightLayoutCheck = () => layoutCheck({
+        game, view, controlIds: CONTROL_IDS, refreshLabels,
+        drawSample: model => drawInto(el('menu'), model, menuOpts()),
+        restoreMenu: () => {
+            if (menu.model) showMenu();
+            else el('menu').hidden = true;
+        },
+    });
     if (statsOn) {
         window.nightBench = (frames, frozen) => {
             benching = true;
@@ -99,24 +120,99 @@ async function init() {
     requestAnimationFrame(frame);
 }
 
-function onStarted() {
-    started = true;
-    game.Resume();
-    el('controls').hidden = false;
+// ------------------------------------------------------------------ the menus
+
+/** The page's own parts of a menu: why it paused, why RESTART is grayed out, and the boss portrait. */
+const menuOpts = () => ({ pauseNote: screens.pauseNote, restartNote: RESTART_NOTE, portrait: look => game.Portrait(look) });
+
+/** Fetches the screen's model when it changed (after a tap, or when the report's FlowVersion moves) and shows it. */
+function syncMenu() {
+    const json = game.ScreenJson();
+    if (json === menu.json) return;
+    menu.json = json;
+    menu.model = JSON.parse(json);
+    showMenu();
+}
+
+function showMenu() {
+    if (!menu.model) return;
+    renderScreen(menu.model, onMenuTap, menuOpts());
+    screens.setHoldNotice(menu.model.screen === 'hold' ? (menu.model.notice ?? '') : '');
+}
+
+/**
+ * A menu button. RECENTER and UPDATE are the page's (D249): RECENTER shows the hold screen, whose tap calibrates and
+ * resumes; UPDATE swaps in a new version (Task 11 wires it; until then there is never one to offer). Every other id goes
+ * to the flow. A return to play after a pause that needs a new straight-ahead goes through the hold screen.
+ */
+function onMenuTap(id) {
+    if (id === 'recenter') {
+        screens.recenter();
+        return;
+    }
+    if (id === 'update') return;
+    game.Tap(id);
+    syncMenu();
+    if (screens.mustRecenter && menu.model?.screen === 'play') screens.recenter();   // RESUME, RESTART, PLAY AGAIN
+}
+
+// ------------------------------------------------------------------ storage (WebStore.cs)
+
+// localStorage behind the game's store. Each call catches what the browser throws, so storage never stops the game.
+const TEST_KEY = 'nightpursuit.test';
+
+export function storageGet(key) {
+    try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
+/** False when the value could not be kept (storage full or refused). */
+export function storageSet(key, value) {
+    try {
+        window.localStorage.setItem(key, value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function storageRemove(key) {
+    try { window.localStorage.removeItem(key); } catch { /* refused: there is nothing to remove */ }
+}
+
+/**
+ * Whether the browser keeps anything at all: a test write and remove. A store that refuses the test write only because
+ * it is full (it already holds something) still counts as available: reads work and each failed save says STORAGE IS
+ * FULL. An empty store that refuses it is a private window that keeps nothing (D258).
+ */
+export function storageAvailable() {
+    let store;
+    try {
+        store = window.localStorage;
+        if (!store) return false;
+        store.getItem(TEST_KEY);
+    } catch {
+        return false;
+    }
+    try {
+        store.setItem(TEST_KEY, '1');
+        store.removeItem(TEST_KEY);
+        return true;
+    } catch (err) {
+        return err?.name === 'QuotaExceededError' && store.length > 0;
+    }
 }
 
 // ------------------------------------------------------------------ keeping the screen on
 
 // Steering is by tilt alone, so no touch resets the phone's idle timer: without a wake lock the screen dims and locks
-// mid-race (after 30 s with Low Power Mode). The screen is kept on from the start tap for as long as the game runs or the
-// hold screen is up; on the pause menu and the result the phone's own auto-lock applies again (D239). Browsers without
-// the Screen Wake Lock API, or that refuse it, just keep their auto-lock: nothing is shown as an error.
+// mid-race (after 30 s with Low Power Mode). The screen is kept on while the hold screen is up and during play; on the
+// menus (pause, result, title…) the phone's own auto-lock applies again (D239). Browsers without the Screen Wake Lock API,
+// or that refuse it, just keep their auto-lock: nothing is shown as an error.
 const wake = { lock: null, pending: false, failed: false, wanted: false };
 
 function wantAwake() {
-    if (document.hidden) return false;
-    if (!started) return screens?.asking ?? false;   // the start tap, while it waits for the motion sensor
-    return el('pauseMenu').hidden && el('result').hidden;
+    if (document.hidden || !screens) return false;
+    return screens.holding || screenNow === SCREEN.Play;
 }
 
 async function keepAwake() {
@@ -177,7 +273,7 @@ function checkMotion(live) {
 }
 
 function pauseFor(reason) {
-    if (started) screens.pause(reason);
+    if (screens) screens.pause(reason);
     else clearHeld();
 }
 
@@ -199,7 +295,7 @@ function wireControls() {
         buttons.keys = { clear: () => { keyGuns.down = false; } };
         window.addEventListener('keydown', e => {
             if (e.repeat) return;
-            if (!started || screens.holding) return;   // not behind the start or RECENTER screen (the arrows still turn the phone there)
+            if (screenNow !== SCREEN.Play || screens.holding) return;   // in play only (the arrows still turn the phone on the hold screen)
             if (e.key === ' ') keyGuns.down = true;
             else if (e.key === 's' || e.key === 'S') game.Switch();
             else if (e.key === 'f' || e.key === 'F') game.FireSelected();
@@ -231,9 +327,13 @@ function showSim() {
 function preventPageZoom() {
     const opts = { passive: false };
     document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, opts);
-    document.addEventListener('touchmove', e => e.preventDefault(), opts);
+    // The settings list scrolls (one finger, inside it); nothing else on the page does.
+    document.addEventListener('touchmove', e => {
+        if (e.touches.length === 1 && e.target instanceof Element && e.target.closest('.m-scroll')) return;
+        e.preventDefault();
+    }, opts);
     // The second tap of a double tap is cancelled only where nothing is meant to be tapped: cancelling a touchend also
-    // cancels its click, so on a button or the start screen a quick tap after another (even another finger's) must stay.
+    // cancels its click, so on a button or the hold screen a quick tap after another (even another finger's) must stay.
     let lastEnd = 0;
     document.addEventListener('touchend', e => {
         const now = performance.now();
@@ -311,6 +411,8 @@ function fit() {
 
     gaugeCanvas.width = Math.max(1, Math.round(size.gauge.w * dpr));
     gaugeCanvas.height = Math.max(1, Math.round(size.gauge.h * dpr));
+    canvasClear = false;   // resizing cleared it
+    redrawScreen();        // the menu's text is fitted to the new size
 }
 
 // ------------------------------------------------------------------ each frame
@@ -329,23 +431,35 @@ function step(t) {
         lastTime = t;
         if (window.visualViewport && (Math.floor(window.visualViewport.width) !== view.w || Math.floor(window.visualViewport.height) !== view.h)) fit();
 
-        // Behind the start screen and the RECENTER screen, and while upright, the road stands still.
-        const live = started && !screens.holding && !document.body.classList.contains('portrait');
-        checkMotion(live);
+        // Behind the hold screen (a mission's start, RECENTER), and while upright, the road stands still.
+        const live = !screens.holding && !document.body.classList.contains('portrait');
+        checkMotion(live && screenNow === SCREEN.Play);
         const r = reading();
         const f0 = performance.now();
-        const report = game.Frame(live ? seconds : 0, r.ax, r.ay, r.az, r.angle, live && gunsHeld(), view.w, view.h);
+        const report = game.Frame(live ? seconds : 0, r.ax, r.ay, r.az, r.angle, live && screenNow === SCREEN.Play && gunsHeld(),
+            view.w, view.h);
+        if (report[R.State] === S.None && !canvasClear) clearCanvas();   // no mission: nothing was replayed
+        if (report[R.FlowVersion] !== menu.version) {
+            menu.version = report[R.FlowVersion];
+            labels.version = -1;   // a new mission's labels count from 0 again
+            syncMenu();
+        }
         if (report[R.LabelsVersion] !== labels.version) {
             const [sw, fire] = game.Labels();
             Object.assign(labels, { version: report[R.LabelsVersion], sw, fire });
         }
         const callsMs = performance.now() - f0;
         latest = report;
+        if (report[R.Screen] !== screenNow) {
+            screenNow = report[R.Screen];
+            el('controls').hidden = screenNow !== SCREEN.Play;
+            if (screenNow !== SCREEN.Play) clearHeld();
+        }
 
-        const tilt = [report[R.WheelDeg], report[R.PitchDeg], report[R.Steer], report[R.Gas], report[R.Brake]];
+        const tilt = [report[R.WheelDeg], report[R.PitchDeg], report[R.Steer], report[R.Gas], report[R.Brake], report[R.SteerFullDeg]];
         refreshButtons(report);
         if (!el('controls').hidden) drawGauge(tilt);
-        screens.update(report[R.State]);
+        screens.update(screenNow, report[R.State]);
         syncAwake();
         if (statsOn) {
             const updateMs = report[R.UpdateMs], drawMs = report[R.DrawMs];
@@ -374,18 +488,46 @@ function step(t) {
  */
 export function replayFrame(memory, strings) {
     if (strings) frameStrings = strings;
-    // _unsafe_create_view is the runtime's no-copy view; slice() (one copy) is the fallback should it ever go away
-    // or throw. The view is valid only during this call (see above), so it is never kept.
-    let d;
-    try {
-        d = typeof memory._unsafe_create_view === 'function' ? memory._unsafe_create_view() : memory.slice();
-    } catch {
-        d = memory.slice();
-    }
+    const d = viewOf(memory);
+    canvasClear = false;
     const t0 = performance.now();
     replayed.ops = replay(ctx, d, frameStrings, view.dpr);
     replayed.ms = performance.now() - t0;
     replayed.numbers = d.length;
+}
+
+/**
+ * A .NET Span as numbers. _unsafe_create_view is the runtime's no-copy view; slice() (one copy) is the fallback should it
+ * ever go away or throw. The view is valid only during the call that passed the Span, so it is never kept.
+ */
+function viewOf(memory) {
+    try {
+        return typeof memory._unsafe_create_view === 'function' ? memory._unsafe_create_view() : memory.slice();
+    } catch {
+        return memory.slice();
+    }
+}
+
+/** With no mission (title, briefing, initials…) the canvas is black. */
+function clearCanvas() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    canvasClear = true;
+}
+
+/**
+ * Replays the boss portrait (called from C#, GameInterop.Portrait, as replayFrame) on the briefing's canvas: 300x180 units,
+ * scaled to the canvas's size on the page.
+ */
+export function replayPortrait(memory, strings) {
+    const c = document.querySelector('#menu .m-portrait');
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    c.width = Math.max(1, Math.round(r.width * view.dpr));
+    c.height = Math.max(1, Math.round(r.height * view.dpr));
+    replay(c.getContext('2d'), viewOf(memory), strings, view.dpr * r.width / 300);
 }
 
 /** SWITCH and FIRE labels, FIRE dimmed when not ready, the guns' heat and LOCKED. DOM writes only on a change. */
@@ -409,14 +551,15 @@ function refreshLabels() {
     refreshButtons(latest);
 }
 
-/** The tilt gauge: the wheel's turn on an arc (marks at full lock, 30°) and a gas (up) / brake (down) bar. */
+/** The tilt gauge: the wheel's turn on an arc (marks at full lock: the STEERING setting's angle) and a gas (up) / brake
+ *  (down) bar. */
 function drawGauge(tilt) {
     const c = gaugeCtx, W = gaugeCanvas.width, H = gaugeCanvas.height, d = view.dpr;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, W, H);
     c.setTransform(d, 0, 0, d, 0, 0);
     const w = W / d, h = H / d;
-    const [wheel, , steer, gas, brake] = tilt;
+    const [wheel, , steer, gas, brake, full] = tilt;
 
     // The wheel: a half ring at the left, the needle at the wheel's angle (shown up to 90°).
     const barW = Math.max(8, w * 0.18), ringW = w - barW - 6;
@@ -429,7 +572,8 @@ function drawGauge(tilt) {
     c.arc(cx, cy, r, Math.PI, 2 * Math.PI);
     c.stroke();
     c.strokeStyle = 'rgba(0,229,255,0.6)';
-    for (const a of [-30, 30]) {   // full lock
+    const lock = full > 0 ? full : 30;
+    for (const a of [-lock, lock]) {   // full lock
         const rad = (a - 90) * Math.PI / 180;
         c.beginPath();
         c.moveTo(cx + Math.cos(rad) * (r - 4), cy + Math.sin(rad) * (r - 4));

@@ -24,6 +24,7 @@ public enum PhoneScreen { Title, NewGameCheck, Briefing, Hold, Play, Pause, Quit
 public sealed class PhoneFlow
 {
     public const int VolumeMin = 0, VolumeMax = 10;
+    public const string SoundFailedNotice = "SOUND COULD NOT START";
 
     readonly PhoneStorage _storage;
     readonly Func<int> _clockSeed;
@@ -126,6 +127,20 @@ public sealed class PhoneFlow
         get => _isIPhone;
         set => Change(ref _isIPhone, value);
     }
+
+    /// <summary>
+    /// The page could not start sound (decoding failed, or no audio): says so on the screen in front now (§6.5) and on
+    /// every pause menu after, until SOUND is tapped again (a new try). The game plays on silently.
+    /// </summary>
+    public void SoundFailed()
+    {
+        SoundProblem = true;
+        ShowNow(SoundFailedNotice);
+        Version++;
+    }
+
+    /// <summary>Sound could not start (<see cref="SoundFailed"/>); the pause menu says so.</summary>
+    public bool SoundProblem { get; private set; }
 
     // ---- what the screens read ----
 
@@ -495,7 +510,10 @@ public sealed class PhoneFlow
         switch (id)
         {
             case "back": return Go(_settingsFrom);
-            case "sound": g.SoundOn = !g.SoundOn; break;
+            case "sound":
+                g.SoundOn = !g.SoundOn;
+                SoundProblem = false;   // the page tries again (Task 10's unlock on this tap)
+                break;
             case "lighter": g.LighterSteering = !g.LighterSteering; break;
             case "shake": g.ScreenShake = !g.ScreenShake; break;
             default:

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
 
   <!--
-    The phone version: the Proving Ground in a phone's web browser. Blazor is used only to load .NET in the browser
+    The phone version: the whole game in a phone's web browser. Blazor is used only to load .NET in the browser
     (there are no Razor pages); the page (wwwroot/js) talks to the game through [JSExport] interop (GameInterop.cs),
     replays each frame's recorded drawing on a canvas and turns tilt and touches into controls.
   -->
@@ -22,8 +22,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The mission is read from the repository's content folder (one copy), bundled into the app's assembly. -->
-    <EmbeddedResource Include="..\..\content\missions\proving-ground.json" Link="content\missions\proving-ground.json" LogicalName="proving-ground.json" />
+    <!-- The missions (the campaign's six and the two practice ones) are read from the repository's content folder (one
+         copy), bundled into the app's assembly under their file names. -->
+    <EmbeddedResource Include="..\..\content\missions\*.json" Link="content\missions\%(Filename)%(Extension)" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

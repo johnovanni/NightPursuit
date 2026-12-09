@@ -160,7 +160,7 @@ public static class PhoneScreens
         string line = g.Practice
             ? "PRACTICE: " + g.Mission.Title.ToUpperInvariant()
             : $"MISSION {g.MissionIndex + 1} OF {g.Missions.Count}: {g.Mission.Title.ToUpperInvariant()}";
-        var m = new ScreenModel { Screen = "pause", Title = "PAUSED", Notice = flow.Notice };
+        var m = new ScreenModel { Screen = "pause", Title = "PAUSED", Notice = WithSoundProblem(flow) };
         m.Lines.Add(new(line));
         m.Buttons.Add(new("resume", "RESUME", Big: true));
         m.Buttons.Add(new("recenter", "RECENTER"));
@@ -169,6 +169,14 @@ public static class PhoneScreens
         m.Buttons.Add(new("settings", "SETTINGS"));
         m.Buttons.Add(new("quit", "QUIT TO TITLE"));
         return m;
+    }
+
+    /// <summary>The flow's notice, and "SOUND COULD NOT START" when sound failed and the notice does not say so already.</summary>
+    static string? WithSoundProblem(PhoneFlow flow)
+    {
+        if (!flow.SoundProblem) return flow.Notice;
+        if (flow.Notice is null) return PhoneFlow.SoundFailedNotice;
+        return flow.Notice.Split(" / ").Contains(PhoneFlow.SoundFailedNotice) ? flow.Notice : flow.Notice + " / " + PhoneFlow.SoundFailedNotice;
     }
 
     static ScreenModel Result(PhoneFlow flow)

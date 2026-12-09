@@ -2323,3 +2323,40 @@ after a hold does not count again, so the theme is not restarted by tapping to s
 web app switches over (Task 9). With no session State is -1 and the tilt, gun and time fields 0. `SteerFullDeg` is
 `TiltSteps.SteerFullDeg(SteeringStep)`. Cues travel as `PhoneSound.CueNumbers()` (cue index, volume, pan per cue).
 `FrameReport.Length` is 32; the web app allocates by `Length`, so it just gets a longer array. *Cost to change:* none.
+
+**D258. A full browser store still counts as available.** `storageAvailable()` (main.js) is a test write and remove. A
+store that refuses the test write with `QuotaExceededError` while it already holds something is full, not refused: it is
+reported available, so the saved game and scores are still read and each failed save says "…THE PHONE'S STORAGE IS
+FULL". An empty store that refuses the write (old Safari private windows, whose quota is 0) is unavailable, and the
+title says once that nothing can be saved (D247). *Cost if wrong:* a full store in a private window would show STORAGE
+IS FULL on each save instead of the one line on the title.
+
+**D259. The page writes every menu in upper case.** The mission files' briefing texts are in mixed case (Windows shows
+them so); the phone's text is upper case everywhere (stage 1), so `#menu` has `text-transform: uppercase` and the model,
+the mission files and Windows are unchanged. The title's footer is "VERSION 0.1.0 · A8E943F" (the informational
+version with the commit cut to seven places); `GameInterop.Boot` writes it. *Cost to change:* one CSS line; one method.
+
+**D260. RECENTER and the return to play after being away (page side of D249).** RECENTER shows the hold screen over the
+pause menu; its tap calibrates and calls `Resume()`, and the flow returns to play at the next frame. After a pause for
+the page being hidden or the motion readings stopping (stage 1's D228, D240), every tap that leads back to play
+(RESUME, practice RESTART and PLAY AGAIN) goes to the flow first, and when the screen is then play the hold screen shows
+over it with the road frozen until its tap: one rule instead of one per button. UPDATE's tap does nothing yet (Task 11
+gives it the service worker; until then the title never offers it, and the title says "GETTING READY FOR OFFLINE PLAY…",
+the flow's value until the page says otherwise). The controls show only on the play screen; the screen is kept on while
+the hold screen is up (now before every mission, after DRIVE) and during play. *Cost to change:* small.
+
+**D261. Sound that cannot start is said on every pause menu.** `PhoneFlow.SoundFailed()` shows "SOUND COULD NOT START"
+on the screen in front (Windows' notice rule, D253) and sets `SoundProblem`, which the pause menu adds to its notice
+(once) until SOUND is tapped in Settings, which is a new try (§6.5: "on the screen in front and in the pause menu").
+*Cost to change:* small.
+
+**D262. The briefing's right column follows Windows' colors.** BOSS in bold white, the phases white, the missile warning
+amber (Windows' `BriefingScreen.xaml`); the screen model's comment said the phases were amber and is corrected. NO BOSS
+is bold white. *Cost to change:* one line in menus.js.
+
+**D263. The layout check draws the game's own screens.** `window.nightLayoutCheck()` gets its sample screens from C#
+(`LayoutSamples`: throwaway flows over in-memory stores, walked to each screen with its longest words, so nothing the
+player saved is touched) and draws each in the real `#menu` at the current size, then shows the real screen again.
+Initials keys under 44x44 are listed in `problems` (one line with their size), as the brief expects at 568x320. Menu text
+is checked against 11 px (§6.2); the controls, the hold screen and the could-not-start page keep stage 1's 12 px.
+*Cost to change:* none (testing only).

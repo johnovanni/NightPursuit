@@ -3,7 +3,9 @@ namespace NightPursuit.Phone;
 /// <summary>
 /// What the page needs from the game each frame besides the drawing, as one array of numbers so it takes one call between
 /// JavaScript and WebAssembly: the session's state, the tilt the gauge shows, the GUNS and FIRE buttons' state, the
-/// times for <c>?stats</c>, and the labels' version (the page fetches the label strings only when it changes).
+/// times for <c>?stats</c> and the labels' version (the page fetches the label strings only when it changes); then the
+/// flow's screen and version (the page fetches the screen's model only when the version changes), the sound settings,
+/// the music, the number of one-off sounds, the steady sounds and where full steering is (the gauge's marks).
 /// main.js reads the same indexes (the R object there): change the two together.
 /// </summary>
 public static class FrameReport
@@ -29,7 +31,7 @@ public static class FrameReport
         into.Slice(0, Length).Clear();
         if (flow.Session is { } session)
         {
-            Write(session, tilt, into);
+            WriteSession(session, tilt, into);
         }
         else into[State] = -1;
         into[Screen] = (int)flow.Current;
@@ -56,10 +58,9 @@ public static class FrameReport
         into[SteerFullDeg] = TiltSteps.SteerFullDeg(flow.Settings.SteeringStep);
     }
 
-    /// <summary>Writes the report for the latest frame into <paramref name="into"/> (at least <see cref="Length"/> long).</summary>
-    public static void Write(PhoneSession session, TiltReading tilt, Span<double> into)
+    /// <summary>The session's part of the report: its state, the tilt, the buttons, the times and the labels' version.</summary>
+    static void WriteSession(PhoneSession session, TiltReading tilt, Span<double> into)
     {
-        if (into.Length < Length) throw new ArgumentException($"The report needs {Length} numbers.", nameof(into));
         into[State] = (int)session.State;
         into[WheelDeg] = tilt.WheelDeg;
         into[PitchDeg] = tilt.PitchDeg;

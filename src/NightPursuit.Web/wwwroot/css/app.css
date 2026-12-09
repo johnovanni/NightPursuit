@@ -8,6 +8,7 @@
     --red: #FF3B3B;
     --white: #EEF4FF;
     --gray: #9AA8B8;
+    --green: #39FF88;
     --panel: rgba(4, 8, 14, 0.72);
     /* The same monospaced fonts the canvas text uses (render.js FONT_STACK). */
     --font: Menlo, "Roboto Mono", "Droid Sans Mono", monospace;
@@ -140,14 +141,162 @@ button.ctl.held { background: var(--cyan); color: #000; }
 .screen .note:empty { display: none; }
 .screen .note.bad { color: var(--red); }
 
-#start { background: rgba(0, 0, 0, 0.88); cursor: pointer; }
+/* Over the menus: RECENTER shows it over the pause menu. */
+#start { z-index: 7; background: rgba(0, 0, 0, 0.88); cursor: pointer; }
 
-.menu { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-.screen button { min-width: 140px; min-height: 48px; padding: 0 16px; font-size: 16px; letter-spacing: 0.08em; }
-.screen button:active { background: var(--cyan); color: #000; }
-.screen button:disabled { opacity: 0.4; border-style: dashed; }
+/* ------------------------------------------------------------------ menus (js/menus.js)
 
-#resultLines { margin: 0; font: 14px/1.4 var(--font); color: var(--white); text-align: left; }
+   Every size is a base size (for 956x440) times --k, which fitText() lowers in steps until the screen fits; text never
+   goes under 11 px (the max()), buttons never under 44x44. */
+
+#menu {
+    --k: 1;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: calc(10px * var(--k)) 16px calc(6px * var(--k));
+    background: rgba(0, 0, 0, 0.8);
+    color: var(--white);
+    text-align: center;
+    text-transform: uppercase;   /* phone text is upper case; the mission files' briefings are not (D259) */
+    overflow: hidden;
+}
+
+/* The screen's content, centered; .fit boxes are the ones fitText() checks for overflow. */
+.m-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(9px * var(--k));
+    overflow: hidden;
+}
+.m-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: calc(12px * var(--k)); }
+
+.m-title { font-size: max(11px, calc(26px * var(--k))); font-weight: bold; letter-spacing: 0.2em; color: var(--amber); line-height: 1.15; }
+.m-line { font-size: max(11px, calc(15px * var(--k))); line-height: 1.3; max-width: 52em; }
+.m-notice { font-size: max(11px, calc(14px * var(--k))); line-height: 1.3; color: var(--amber); max-width: 52em; }
+.m-note { font-size: max(11px, calc(13px * var(--k))); color: var(--gray); margin-top: calc(5px * var(--k)); }
+.m-footer { flex: none; font-size: 11px; color: var(--gray); padding-top: 2px; }
+.m-pre { margin: 0; font: max(11px, calc(15px * var(--k)))/1.35 var(--font); white-space: pre; text-align: left; }
+.m-pre > span { display: block; }
+
+.c-amber { color: var(--amber); }
+.c-cyan { color: var(--cyan); }
+.c-white { color: var(--white); }
+.c-gray { color: var(--gray); }
+.c-green { color: var(--green); }
+.c-red { color: var(--red); }
+.b { font-weight: bold; }
+
+.m-btn {
+    box-sizing: border-box;
+    min-width: max(44px, calc(130px * var(--k)));
+    min-height: 44px;
+    padding: 0 max(10px, calc(16px * var(--k)));
+    font-size: max(11px, calc(16px * var(--k)));
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+.m-btn.m-big {
+    min-width: max(44px, calc(220px * var(--k)));
+    min-height: max(44px, calc(56px * var(--k)));
+    font-size: max(11px, calc(21px * var(--k)));
+    color: var(--green);
+    border-color: var(--green);
+}
+.m-btn:active { background: var(--cyan); color: #000; }
+.m-btn.m-big:active { background: var(--green); color: #000; }
+.m-btn:disabled { opacity: 0.4; border-style: dashed; }
+.m-btn:disabled:active { background: var(--panel); color: var(--cyan); }
+.m-held { display: flex; flex-direction: column; align-items: center; }
+
+/* The briefing: two columns, QUIT at the bottom left, the boss and DRIVE at the right. */
+.m-brief { flex: 1 1 auto; min-height: 0; display: flex; gap: calc(20px * var(--k)); align-items: stretch; }
+.m-left {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(5px * var(--k));
+    text-align: left;
+    overflow: hidden;
+}
+.m-left .m-line { font-size: max(11px, calc(14px * var(--k))); max-width: none; white-space: pre-wrap; }
+.m-left .m-title { letter-spacing: 0.12em; }
+.m-left .m-quit { margin-top: auto; padding-top: calc(6px * var(--k)); }
+.m-right {
+    flex: 0 1 auto;
+    width: min(300px, 40%);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(5px * var(--k));
+    overflow: hidden;
+}
+.m-portrait { display: block; width: min(100%, calc(300px * var(--k))); aspect-ratio: 5 / 3; flex: none; }
+.m-right .m-big { margin-top: calc(6px * var(--k)); }
+
+/* Initials: the three letters, the A to Z keys in two rows of 13, BACK and SAVE. */
+.m-letters { font-size: max(11px, calc(40px * var(--k))); font-weight: bold; white-space: pre; letter-spacing: 0.1em; line-height: 1.1; }
+.m-letters .cur { color: var(--cyan); text-decoration: underline; }
+.m-keys { align-self: stretch; display: grid; grid-template-columns: repeat(13, 1fr); gap: calc(5px * var(--k)) 4px; }
+.m-keys .m-btn { min-width: 0; padding: 0; min-height: max(44px, calc(50px * var(--k))); font-size: max(11px, calc(18px * var(--k))); letter-spacing: 0; }
+
+/* Settings: the rows scroll when they do not fit, BACK stays below them. */
+.m-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-self: stretch;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+.m-set {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 12px;
+    max-width: 44em;
+    margin: 0 auto;
+    padding: calc(4px * var(--k)) 0;
+    text-align: left;
+    border-bottom: 1px solid rgba(154, 168, 184, 0.25);
+}
+.m-set .m-label { font-size: max(11px, calc(15px * var(--k))); font-weight: bold; }
+.m-set .m-sub { grid-column: 1; font-size: max(11px, calc(12px * var(--k))); color: var(--gray); }
+.m-set.dim .m-label, .m-set.dim .m-val { opacity: 0.5; }
+.m-set .m-ctl { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 8px; }
+.m-set .m-ctl.two { grid-row: 1 / span 2; }   /* beside the label and the line under it */
+.m-set .m-val { font-size: max(11px, calc(17px * var(--k))); font-weight: bold; min-width: 2em; text-align: center; color: var(--cyan); }
+.m-set .m-btn { min-width: 44px; padding: 0 10px; }
+.m-set .m-toggle { min-width: 72px; }
+.m-back { flex: none; padding-top: calc(6px * var(--k)); }
+
+#playNotice {
+    position: absolute;
+    left: 50%;
+    top: 30px;
+    transform: translateX(-50%);
+    z-index: 4;
+    max-width: 70%;
+    padding: 3px 10px;
+    font-size: 13px;
+    color: var(--amber);
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid var(--amber);
+    border-radius: 6px;
+    text-align: center;
+    pointer-events: none;
+}
 
 /* ------------------------------------------------------------------ readouts for testing */
 
@@ -172,7 +321,7 @@ button.ctl.held { background: var(--cyan); color: #000; }
     left: 50%;
     top: 34%;
     transform: translateX(-50%);
-    z-index: 6;   /* over the screens too, so the numbers can be read in every state */
+    z-index: 8;   /* over the screens too, so the numbers can be read in every state */
     padding: 4px 8px;
     font: 12px/1.35 var(--font);
     color: var(--white);

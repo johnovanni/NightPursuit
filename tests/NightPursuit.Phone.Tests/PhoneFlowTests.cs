@@ -1355,4 +1355,31 @@ public class PhoneFlowTests
         Assert.Equal("gray", doc.RootElement.GetProperty("lines").EnumerateArray()
             .Single(l => l.GetProperty("text").GetString() == "SOUND OFF").GetProperty("color").GetString());
     }
+
+    // ---- sound that could not start ----
+
+    [Fact]
+    public void SoundFailed_ShowsNow_ThenInEveryPauseMenu_UntilSoundIsTapped()
+    {
+        var f = NewFlow();
+        f.Tap("start");
+        ToPlay(f);
+        int v = f.Version;
+        f.SoundFailed();
+        Assert.True(f.Version > v);
+        Assert.Equal(PhoneFlow.SoundFailedNotice, f.Model.Notice);   // the screen in front (play)
+        f.Session!.Pause();
+        Step(f);
+        Assert.Equal(PhoneFlow.SoundFailedNotice, f.Model.Notice);   // said once, not twice
+        f.Tap("resume");
+        Assert.Null(f.Model.Notice);                                 // play: cleared at the change after
+        f.Session.Pause();
+        Step(f);
+        Assert.Equal(PhoneFlow.SoundFailedNotice, f.Model.Notice);   // every pause menu after
+        f.Tap("settings");
+        f.Tap("sound");                                              // a new try
+        f.Tap("back");
+        Assert.Equal(PhoneScreen.Pause, f.Current);
+        Assert.Null(f.Model.Notice);
+    }
 }
