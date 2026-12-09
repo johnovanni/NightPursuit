@@ -1,4 +1,4 @@
-// The page's screens: start (and RECENTRE), the motion-sensor messages, the pause menu, the result and the finale's
+// The page's screens: start (and RECENTER), the motion-sensor messages, the pause menu, the result and the finale's
 // tap to skip. Every change of state is shown in words: nothing on the phone depends on sound.
 
 // Imported with this module's own ?v= (the build's version, from Program.cs), so every module comes from the same build.
@@ -46,7 +46,7 @@ export const PAUSE_NOTES = {
  * Pauses after which the motion sensor and the straight-ahead cannot be trusted: RESUME (and RESTART, PLAY AGAIN) then go
  * through the hold screen, which asks for motion again, waits for a reading and takes a new straight-ahead.
  */
-const RECENTRE_AFTER = new Set(['hidden', 'stalled']);
+const RECENTER_AFTER = new Set(['hidden', 'stalled']);
 
 const el = id => document.getElementById(id);
 
@@ -61,11 +61,11 @@ const GHOST_CLICK_MS = 400;
  */
 export function initScreens(app) {
     const { game } = app;
-    let mode = 'start';        // the hold screen's purpose: 'start' or 'recentre'
+    let mode = 'start';        // the hold screen's purpose: 'start' or 'recenter'
     let asking = false;        // waiting for the motion sensor
     let pauseNote = '';
     let resultShown = false;
-    let mustRecentre = false;  // the next return to play goes through the hold screen (RECENTRE_AFTER)
+    let mustRecenter = false;  // the next return to play goes through the hold screen (RECENTER_AFTER)
     const shownAt = { start: 0, pauseMenu: 0, result: 0 };   // when each overlay last appeared
 
     /** Shows or hides an overlay, noting when it appears. */
@@ -106,53 +106,53 @@ export function initScreens(app) {
         const r = reading();
         if (!game.Calibrate(r.ax, r.ay, r.az, r.angle)) {   // too flat, or a reading of zero length or not a number
             setNote(game.CalibrationTooFlat() ? TOO_FLAT : MOTION_MESSAGES.calibrate, true);
-            return;   // play does not start (RECENTRE: the old neutral stays and the screen stays up)
+            return;   // play does not start (RECENTER: the old neutral stays and the screen stays up)
         }
         el('start').hidden = true;
         setNote('', false);
-        mustRecentre = false;
-        if (mode === 'recentre') game.Resume();
+        mustRecenter = false;
+        if (mode === 'recenter') game.Resume();
         else app.onStarted();
     });
 
     el('resume').addEventListener('click', () => {
         if (tooSoon('pauseMenu')) return;
-        if (mustRecentre) { showHold('recentre'); return; }   // its tap resumes
+        if (mustRecenter) { showHold('recenter'); return; }   // its tap resumes
         game.Resume();
         el('pauseMenu').hidden = true;
     });
-    el('recentre').addEventListener('click', () => { if (!tooSoon('pauseMenu')) showHold('recentre'); });
+    el('recenter').addEventListener('click', () => { if (!tooSoon('pauseMenu')) showHold('recenter'); });
     el('restart').addEventListener('click', () => {
         if (tooSoon('pauseMenu') || !game.CanRestart()) return;
         game.Restart();
         el('pauseMenu').hidden = true;
-        if (mustRecentre) showHold('recentre');   // the road stands still behind it until its tap
+        if (mustRecenter) showHold('recenter');   // the road stands still behind it until its tap
     });
     el('again').addEventListener('click', () => {
         if (tooSoon('result')) return;
         game.Restart();
         el('result').hidden = true;
         resultShown = false;
-        if (mustRecentre) showHold('recentre');
+        if (mustRecenter) showHold('recenter');
     });
 
     showHold('start');
 
     return {
-        /** The hold screen is up (start or RECENTRE): the game is not advanced behind it. */
+        /** The hold screen is up (start or RECENTER): the game is not advanced behind it. */
         get holding() { return !el('start').hidden; },
 
-        /** A start or RECENTRE tap is waiting for the motion sensor. */
+        /** A start or RECENTER tap is waiting for the motion sensor. */
         get asking() { return asking; },
 
-        /** Pauses play, saying why (PAUSE_NOTES). After RECENTRE_AFTER reasons, play resumes through the hold screen. */
+        /** Pauses play, saying why (PAUSE_NOTES). After RECENTER_AFTER reasons, play resumes through the hold screen. */
         pause(reason) {
             const s = game.State();
             if (s === S.Playing || s === S.Respawning || s === S.Finale) {
                 game.Pause();
                 pauseNote = PAUSE_NOTES[reason] ?? '';
             }
-            if (RECENTRE_AFTER.has(reason)) mustRecentre = true;   // also when already paused or over
+            if (RECENTER_AFTER.has(reason)) mustRecenter = true;   // also when already paused or over
             app.clearHeld();
         },
 

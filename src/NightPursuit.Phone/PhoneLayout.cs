@@ -69,7 +69,7 @@ public static class PhoneLayout
         double gaugeWidth = Math.Clamp(width * GaugeWidthShare, MinButton, GaugeMaxWidth);
         var gauge = new Rect(radar.Left - Gap - gaugeWidth, rowTop, gaugeWidth, rowHeight);
 
-        // GUNS is centred on the screen, as wide as the speed on its left and the gauge on its right allow.
+        // GUNS is centered on the screen, as wide as the speed on its left and the gauge on its right allow.
         double middle = width / 2, half = Math.Max(0, Math.Min(GunsMaxWidth / 2, Math.Min(middle - Gap - driving.Right, gauge.Left - Gap - middle)));
         var guns = new Rect(middle - half, rowTop, 2 * half, rowHeight);
 

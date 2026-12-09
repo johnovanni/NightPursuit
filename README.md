@@ -30,7 +30,7 @@ A phone-browser version plays the Proving Ground (the practice track) for now, s
 
 On an iPhone: open the link in Safari, tap Share, then Add to Home Screen, and open it from the home screen. Turn the
 phone sideways, tap to start, and allow motion when Safari asks. Hold the phone like a steering wheel in the position
-you want to drive in; to take a new straight-ahead later, pause and tap RECENTRE. Turn the phone like a steering wheel to
+you want to drive in; to take a new straight-ahead later, pause and tap RECENTER. Turn the phone like a steering wheel to
 steer; tilt the top edge away from you for gas, toward you for brake. The screen stays on while you race. Locking the
 phone or switching apps pauses the game; RESUME then asks you to hold the phone and tap again. There is no sound.
 

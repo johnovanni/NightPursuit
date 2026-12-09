@@ -200,7 +200,7 @@ export function layoutCheck(app) {
             'https://johnovanni.github.io/NightPursuit/js/main.js?v=0.1.0%2B0123456789abcdef0123456789abcdef01234567';
         if (loading.scrollHeight > loading.clientHeight + 0.5 || loading.scrollWidth > loading.clientWidth + 0.5)
             problems.push(`the could-not-start page does not fit (${loading.scrollWidth}x${loading.scrollHeight} in ${loading.clientWidth}x${loading.clientHeight})`);
-        if (text.scrollWidth > text.clientWidth + 0.5)   // a centred flex item overflows inside its own box
+        if (text.scrollWidth > text.clientWidth + 0.5)   // a centered flex item overflows inside its own box
             problems.push(`the could-not-start message runs past its box (${text.scrollWidth} in ${text.clientWidth})`);
         const r = reload.getBoundingClientRect();
         if (r.width < 44 - 0.01 || r.height < 44 - 0.01) problems.push(`RELOAD is ${Math.round(r.width)}x${Math.round(r.height)}, under 44x44`);

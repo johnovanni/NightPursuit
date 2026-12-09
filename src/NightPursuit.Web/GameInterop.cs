@@ -77,7 +77,7 @@ public static partial class GameInterop
     public static string[] Labels() => [Session.SwitchLabel, Session.FireLabel];
 
     /// <summary>
-    /// Takes the phone's current pose as neutral (the start tap, RECENTRE). False when the reading could not be used or the
+    /// Takes the phone's current pose as neutral (the start tap, RECENTER). False when the reading could not be used or the
     /// phone is held too flat (<see cref="CalibrationTooFlat"/>; an earlier neutral stays).
     /// </summary>
     [JSExport]

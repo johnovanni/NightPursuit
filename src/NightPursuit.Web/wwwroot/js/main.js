@@ -199,7 +199,7 @@ function wireControls() {
         buttons.keys = { clear: () => { keyGuns.down = false; } };
         window.addEventListener('keydown', e => {
             if (e.repeat) return;
-            if (!started || screens.holding) return;   // not behind the start or RECENTRE screen (the arrows still turn the phone there)
+            if (!started || screens.holding) return;   // not behind the start or RECENTER screen (the arrows still turn the phone there)
             if (e.key === ' ') keyGuns.down = true;
             else if (e.key === 's' || e.key === 'S') game.Switch();
             else if (e.key === 'f' || e.key === 'F') game.FireSelected();
@@ -220,7 +220,7 @@ function showSim() {
     if (!sim.on) return;
     const deg = v => (v > 0 ? '+' : '') + v + '°';
     note.textContent = `SIM TILT  WHEEL ${deg(sim.wheel)}  PITCH ${deg(sim.pitch)}`;
-    note.title = "Arrow keys: wheel and pitch 20° a press; C centres. Space holds GUNS; S switches, F fires, P pauses.";
+    note.title = "Arrow keys: wheel and pitch 20° a press; C centers. Space holds GUNS; S switches, F fires, P pauses.";
 }
 
 /**
@@ -329,7 +329,7 @@ function step(t) {
         lastTime = t;
         if (window.visualViewport && (Math.floor(window.visualViewport.width) !== view.w || Math.floor(window.visualViewport.height) !== view.h)) fit();
 
-        // Behind the start screen and the RECENTRE screen, and while upright, the road stands still.
+        // Behind the start screen and the RECENTER screen, and while upright, the road stands still.
         const live = started && !screens.holding && !document.body.classList.contains('portrait');
         checkMotion(live);
         const r = reading();

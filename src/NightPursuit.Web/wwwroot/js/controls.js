@@ -66,7 +66,7 @@ export async function requestMotion() {
     return motion.events > before ? 'ok' : 'none';
 }
 
-/** Turns the arrow keys into the simulated wheel and pitch (each press 20°; C centres). */
+/** Turns the arrow keys into the simulated wheel and pitch (each press 20°; C centers). */
 export function wireSimKeys(onChange) {
     if (!sim.on) return;
     window.addEventListener('keydown', e => {

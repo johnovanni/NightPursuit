@@ -82,7 +82,7 @@ public class TiltMapperTests
         var tilted = Pose(90, 20, 0);
         var before = Settle(m, tilted, 90);
         var flat = Pose(90, 0, 85);
-        Assert.False(m.Calibrate(flat.X, flat.Y, flat.Z, 90));   // RECENTRE with the phone lying back
+        Assert.False(m.Calibrate(flat.X, flat.Y, flat.Z, 90));   // RECENTER with the phone lying back
         Assert.True(m.Calibrated);
         Assert.Equal(before.WheelDeg, Settle(m, tilted, 90).WheelDeg, 9);
     }
@@ -127,7 +127,7 @@ public class TiltMapperTests
         var m = CalibratedAt(90);
         var tilted = Pose(90, 20, 0);
         var before = Settle(m, tilted, 90);
-        Assert.False(m.Calibrate(0, 0, 0, 90));                  // RECENTRE with an unusable reading
+        Assert.False(m.Calibrate(0, 0, 0, 90));                  // RECENTER with an unusable reading
         Assert.True(m.Calibrated);
         var after = Settle(m, tilted, 90);
         Assert.Equal(before.WheelDeg, after.WheelDeg, 9);
