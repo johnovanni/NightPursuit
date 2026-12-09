@@ -25,17 +25,25 @@ the same scenes with the same code.
 
 ## On your phone
 
-A phone-browser version plays the Proving Ground (the practice track) for now, steering by tilting the phone:
+A phone-browser version plays the whole game, all six missions, steering by tilting the phone:
 <https://johnovanni.github.io/NightPursuit/> (it is live once GitHub Pages is turned on for this repository).
 
 On an iPhone: open the link in Safari, tap Share, then Add to Home Screen, and open it from the home screen. Turn the
-phone sideways, tap to start, and allow motion when Safari asks. Hold the phone like a steering wheel in the position
+phone sideways, tap START GAME, and allow motion when Safari asks. Hold the phone like a steering wheel in the position
 you want to drive in; to take a new straight-ahead later, pause and tap RECENTER. Turn the phone like a steering wheel to
 steer; tilt the top edge away from you for gas, toward you for brake. The screen stays on while you race. Locking the
-phone or switching apps pauses the game; RESUME then asks you to hold the phone and tap again. There is no sound.
+phone or switching apps pauses the game; RESUME then asks you to hold the phone and tap again.
 
+The game is saved in the browser when each mission's result is known, so CONTINUE GAME on the title picks up at the right
+briefing with your score and spare cars. High scores and settings are saved there too (Safari and the home-screen app
+keep separate copies). SETTINGS has sound, the music and effects volumes, how far you tilt for full steering and for
+full gas and brake, lighter steering at speed, and screen shake. Sound is off by default; turn SOUND on in SETTINGS (the
+music downloads on the first tap after that). Once the title says READY TO PLAY OFFLINE, the game plays without a
+network, and when a new version is out the title offers UPDATE.
+
+To practice one mission, add `?mission=patrol-ground` or `?mission=proving-ground` to the address.
 `?stats` (frames per second, drawing times and the motion readings on screen) and `?glow=nohalo` or `?glow=light` (a
-lighter neon glow, for a slow phone) go at the end of the address, typed into Safari's address bar: the home-screen app
+lighter neon glow, for a slow phone) go at the end of the address too, typed into Safari's address bar: the home-screen app
 has no address bar. To keep one in the home-screen app, add it to the home screen while the address has it.
 
 ## Releases

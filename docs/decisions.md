@@ -2191,33 +2191,53 @@ older deploy). *Cost to change:* none.
 
 ## Checks only you can do (phone version)
 
-The phone version was built and tested in a desktop browser only. Nothing below has been tried on a phone.
+The phone version (stage 2: the whole campaign) was built and tested in a desktop browser only (Chromium, and Edge for
+the service worker). Nothing below has been tried on a phone. Do the first four first.
 
-1. **Real tilt on the iPhone** (Safari, then Add to Home Screen). Tilting the top edge away should be gas and toward
-   you brake: check it is, holding the phone sideways both ways round. Does turning the phone clockwise steer right? Do the dead zones (3 degrees steering, 5 degrees pitch), full lock (30 degrees) and full gas/brake
-   (25 degrees) feel right? Are signs right in both landscape directions? Is the 0.03 s smoothing lag unnoticeable?
-2. **Speed.** Open `https://johnovanni.github.io/NightPursuit/?stats` once and read FPS, FRAME and DRAW while driving.
-   Target 60 fps, floor 30. If DRAW is above about 8 ms or FRAME above about 12 ms (D234), the next step is WebAssembly AOT;
-   that needs `dotnet workload install wasm-tools`, which needs your OK. Try `?glow=light` and `?glow=nohalo` too.
-3. **Safari's motion permission prompt:** does it appear on the start tap, and does Allow work? What shows if you tap
+1. **Play from the home-screen icon, in Airplane Mode.** On the iPhone: open the link in Safari, tap Share, Add to Home
+   Screen, then wait until the title says READY TO PLAY OFFLINE (the first visit downloads about 13 MB; be on Wi-Fi).
+   Turn Airplane Mode on, open the icon, and play a mission. It should open full screen, sideways, and play with no
+   network. Safari and iPhone offline play have never been tried: if the title never says READY, or the game will not
+   open offline, tell us what it showed.
+2. **Real tilt.** Tilt the top edge away from you for gas and toward you for brake, holding the phone sideways both
+   ways round. Does turning it clockwise steer right? In SETTINGS, try STEERING and GAS AND BRAKE (1 to 5): does full gas
+   now come soon enough at GAS AND BRAKE 3 (full gas at 18 degrees)? Try 4 too. Is the 0.03 s smoothing lag unnoticeable?
+3. **Lock the phone or take a call mid-mission, then come back.** You should see the pause menu; RESUME shows the hold
+   screen ("HOLD THE PHONE THE WAY YOU WANT TO DRIVE"), and its tap takes a new straight-ahead (D240); lying the phone
+   nearly flat should say "HOLD THE PHONE MORE UPRIGHT, THEN TAP." (D241). If the page was thrown out of memory, CONTINUE
+   GAME on the title should bring you to the right mission's briefing with your score and spare cars (the game is saved
+   when each mission's result is known). Also check the pause reasons that only a phone can cause: after the lock the
+   pause menu should say "PAUSED WHILE YOU WERE AWAY FROM THE GAME.", and if the motion readings stop it should say
+   "NO MOTION READINGS — TAP RESUME." (D240).
+4. **Speed in mission 6.** Open `https://johnovanni.github.io/NightPursuit/?stats` (or add it to the address before Add to
+   Home Screen), CONTINUE or START into the last missions, and read FPS, FRAME and DRAW while driving. Target 60 fps,
+   floor 30. On this PC the busiest moments came to about 3 to 7 ms a frame (D270), but a PC is not a phone: if DRAW is
+   above about 8 ms or FRAME above about 12 ms, the next step is WebAssembly AOT (needs `dotnet workload install
+   wasm-tools`, which needs your OK). Try `?glow=light` and `?glow=nohalo` too.
+5. **Sound** (turn SOUND on in SETTINGS; it is off by default). The first tap after that downloads the music (about 2.3 MB).
+   Play mission 1 to its boss, the Black Heron: does the music change when it appears? Do the effects play with the ringer switch
+   on and stop with it off (the page asks for "ambient" sound)? Does sound go quiet when you lock the phone or switch
+   apps, and come back after RESUME? Music from the offline copy (Airplane Mode, sound on) has never been tried on Safari.
+6. **Safari's motion permission:** does the prompt appear on the first tap, and does Allow work? What shows if you tap
    Don't Allow (the page should say motion is not available and not start)?
-4. **Multi-touch:** steering by tilt while another finger uses the buttons or weapons; do taps get lost, and does a
-   quick second tap zoom the page (it should not, D235)?
-5. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
-6. **568 x 320 screens:** the readouts can overlap the boss bar (D222). Only matters on a small phone.
-7. **Add to Home Screen:** does it open full screen, and does the orientation lock or rotate sensibly?
-8. **After merging:** turn Pages on (Settings, Pages, Source: GitHub Actions) before pushing the merge, then open the
-   link and check it loads (the workflow itself has not run yet). If it was pushed first, run the workflow by hand.
-9. The phone version plays the Proving Ground only; the other missions are for later.
-10. **The screen should stay on while racing** (D239), also with Low Power Mode on, in Safari and from the home screen.
-    `?stats` says SCREEN KEPT ON when the page holds it. Tell us if it dims or locks mid-race.
-11. **A hard turn may rotate the page to portrait** (auto-rotate), which pauses it ("PAUSED WHILE THE PHONE WAS
-    UPRIGHT"). Tell us if that happens while steering.
-12. **GUNS or FIRE near the bottom edge:** holding them close to the home indicator may trigger the swipe-home gesture.
-    Tell us if the game leaves or the app switcher appears.
-13. **Coming back** from locking the phone or another app: the pause menu, then RESUME, should show the hold screen and
-    its tap should resume with a new straight-ahead (D240). Lying the phone nearly flat at the tap should say "HOLD THE
-    PHONE MORE UPRIGHT, THEN TAP." (D241).
+7. **The screen should stay on while racing** (D239), also with Low Power Mode on, in Safari and from the home screen.
+   `?stats` says SCREEN KEPT ON when the page holds it. Tell us if it dims or locks mid-race.
+8. **Touch.** Steering by tilt while another finger uses the buttons or weapons: are taps lost, and does a quick second
+   tap zoom the page (it should not, D235)? Do the menus scroll with a finger where they are long (the briefing on
+   a small phone, the high scores)? Can you hit the initials keyboard and the settings buttons easily, and is
+   everything readable? Holding GUNS or FIRE near the bottom edge may trigger the swipe-home gesture: tell us if the game
+   leaves or the app switcher appears.
+9. **A hard turn may rotate the page to portrait** (auto-rotate), which pauses it ("PAUSED WHILE THE PHONE WAS
+   UPRIGHT"). Tell us if that happens while steering.
+10. **Storage is per app.** Scores and the saved game made in Safari do not show in the home-screen app (and the other
+    way round); that is expected. In a private Safari window the title should say once that nothing can be saved.
+11. **Updates.** After a later release, open the home-screen app: the title should say "A NEW VERSION IS READY" with an
+    UPDATE button; tap it and the new version loads. (Not tried: only a second published build can show it.)
+12. **Android** was not tried at all (Chrome asks no motion permission, and its sensor signs may differ).
+13. **568 x 320 screens:** the readouts can overlap the boss bar (D222) and menu text drops to 11 px (D263). Only matters
+    on a small phone.
+14. **After merging:** Pages must be on (Settings, Pages, Source: GitHub Actions); check the link loads, the title shows
+    the version, and START and CONTINUE work. If the workflow ran before Pages was on, run it by hand.
 
 ## Phone version, stage 2 (2026-12-09)
 
@@ -2434,3 +2454,51 @@ the server), so Task 11's browser checks ran in Microsoft Edge started headless 
 scratch folder (driven by its debugging port; nothing in the owner's browsers was touched), against the published folder
 with the workflow's sed applied, served under /NightPursuit/ by a local static server. The profile was deleted afterwards.
 *Cost if wrong:* none for the app; a later check can use the same way.
+
+**D270. Speed of the whole game, measured as stage 1 did (Task 12).** Method as D231: a Release `dotnet publish` of the
+Web project (no AOT), served from 127.0.0.1 by Python's static server, in the desktop app's built-in browser (Chromium) at
+956x440, device-pixel ratio 1, `?stats&tilt=sim`, pitch +40 degrees (full gas, set after the hold tap: arrow keys pressed
+before it are taken as the neutral), `nightBench(600)` = 10 s of driving, three in a row on one page load (the first from the
+start of the mission, the next two further down the road where more traffic is ahead). Patrol Ground by
+`?mission=patrol-ground`; mission 6 (Last Light) by a saved game at index 5, then CONTINUE GAME. Sound on = SOUND ON in
+SETTINGS (saved), one tap on the hold screen to start the audio: AudioContext running, 32 of 32 effects loaded, the theme
+playing, up to 24 voices at once (the limit). FRAME includes the page's sound work (`frameSound`); the audio itself is
+mixed by the browser on another thread and is not in these numbers. Milliseconds; mean unless marked; ops are drawing
+commands a frame.
+
+| Run (600 frames) | UPDATE | DRAW mean / median / 95th | REPLAY median / 95th | INTEROP | FRAME median / 95th | ops |
+|---|---|---|---|---|---|---|
+| Stage 1, Proving Ground, before D233 (4 loads, 1,800 frames) | 0.50-0.86 | 4.5-8.0 / 4.1-7.3 / 7.2-12.8 | 0.8-1.4 / 1.5-2.7 | 0.40-0.68 | 5.9-10.3 / 10.1-17.7 | ~230 |
+| Stage 1 after D233 (driving) | - | 2.2-4.6 (same picture) | - | 0.19-0.30 | 2.6-6.1 (same picture) | - |
+| Patrol Ground, sound off: 1 / 2 / 3 | 0.88 / 1.17 / 1.42 | 2.6 / 2.5 / 4.2; 4.5 / 4.2 / 8.9; 6.4 / 6.0 / 9.4 | 0.6 / 1.3; 1.1 / 2.5; 1.4 / 2.7 | 0.14 / 0.15 / 0.12 | 4.0 / 7.3; 6.6 / 13.9; 9.0 / 14.5 | 360 / 513 / 667 |
+| Patrol Ground, sound on: 1 / 2 / 3 | 0.92 / 0.94 / 0.96 | 2.6 / 2.4 / 3.9; 3.1 / 2.6 / 4.8; 5.1 / 5.2 / 7.4 | 0.5 / 1.1; 0.7 / 1.5; 1.1 / 2.0 | 0.15 / 0.16 / 0.13 | 4.0 / 7.0; 4.5 / 7.7; 7.7 / 11.4 | 351 / 442 / 535 |
+| Mission 6, sound off: 1 / 2 / 3 | 0.41 / 0.39 / 0.46 | 2.1 / 1.9 / 3.0; 2.6 / 2.6 / 4.2; 2.6 / 2.5 / 3.7 | 0.4 / 0.8; 0.5 / 1.1; 0.6 / 1.1 | 0.09 / 0.08 / 0.07 | 2.8 / 4.8; 3.6 / 6.0; 3.7 / 5.7 | 252 / 325 / 384 |
+| Mission 6, sound on: 1 / 2 / 3 | 0.52 / 0.42 / 0.60 | 2.6 / 2.3 / 4.4; 2.9 / 2.8 / 5.4; 3.5 / 3.4 / 5.9 | 0.5 / 1.2; 0.5 / 1.3; 0.8 / 1.5 | 0.16 / 0.12 / 0.10 | 3.4 / 7.1; 4.0 / 7.5; 4.9 / 8.8 | 250 / 314 / 388 |
+
+Reading: the busiest moment measured (Patrol Ground, run 3, 667 ops, 50,000 numbers) had a FRAME median of 9.0 ms and a
+95th percentile of 14.5 ms with sound off, and 7.7 and 11.4 with sound on, so that part is the laptop's drift (it
+slows as it warms, D231), not sound; at equal pictures sound on and off agree within that drift (run 1: FRAME median 4.0
+both, 95th 7.3 against 7.0). Sound's page work therefore costs nothing that shows here. DRAW grows with the picture (2 to
+6 ms; the more cars and police, the more ops), as in stage 1, and all medians fit 16.7 ms; the Patrol Ground's third run
+is the one that comes near the 12 ms rule of D234 at the 95th percentile (14.5), on a PC with its pane hidden and
+throttled. Every bench again had one very long REPLAY (230 to 1,200 ms, one frame, the browser catching up on the
+canvas, as D232), so REPLAY and FRAME are read by median and 95th percentile. Mission 6's first run was lighter than
+the Patrol Ground's (250 against 360 ops), so "the later missions draw more" was not found here at the start of the road;
+the trucks and police further on were measured only as far as run 3. **This PC's browser is not a phone:** an iPhone's
+WebAssembly interpreter will be slower, and its canvas is filled by a different GPU. The owner's `?stats` in mission 6 is
+the real test (the checks list, item 4). Not measured: the GPU's filling of the canvas, the iPhone, the music's and effects'
+real audio load, a boss fight (no run reached a boss).
+*Cost to change:* none.
+
+**D271. The "SOUND OFF" mark needs no profile option.** The phone's `FrameState` never sets `SoundOff` (nor `NoSound`),
+so Render's `Hud.DrawSoundMark` is never reached and the HUD shows no mark on the phone; the setting is on the title,
+the pause menu and SETTINGS instead (§8 call 12, from the review: the mark would show in every game, under SWITCH). Windows
+still sets it from `Settings.SoundOn` (`GameLoop`). So the shared renderer needed no new profile flag. *Cost to change:*
+small (set `SoundOff` in `GameInterop`).
+
+**D272. The service worker checks every file's hash except `index.html`.** `install()` fetches each file in
+service-worker-assets.js with its SHA-256 as `integrity`, so a file that differs from the build (a stale copy, a bad
+download) fails the install and nothing half-cached is used; `index.html` is the exception: the Pages workflow rewrites
+its `<base href>` after publishing, so its hash in the list is not that of the file served, and it is fetched with
+`cache: 'no-cache'` only. The cost: a corrupt `index.html` would not be caught by the worker. The other files, which carry
+the game, are. *Cost to change:* none (the workflow could write the hash after its sed, a later job).
