@@ -27,6 +27,21 @@ public class CommandRecorderTests
     }
 
     [Fact]
+    public void Replay_NegativeRadii_CountAsZero()
+    {
+        // Canvas throws on a negative radius (it would stop the game); render.js and its mirror draw it as 0.
+        var rec = new CommandRecorder();
+        rec.DrawEllipse(Brush(255, 1, 2, 3), null, new Point(10, 20), -2, 3);
+        rec.DrawRoundedRectangle(Brush(255, 1, 2, 3), null, new Rect(0, 0, 10, 10), -1, -4);
+        rec.DrawGeometry(Brush(255, 1, 2, 3), null, new EllipseGeometry(new Point(5, 5), -3, 2));
+        var log = Replay(rec);
+        Assert.Contains("ellipse 10 20 0 3 0 0 6.283185 0", log);
+        Assert.Contains("roundRect 0 0 10 10 0 0", log);
+        Assert.Contains("moveTo 5 5", log);                      // cx + rx with rx counted as 0
+        Assert.Contains("ellipse 5 5 0 2 0 0 6.283185 0", log);
+    }
+
+    [Fact]
     public void RoundTrip_DrawRectangle_NoBrushNoPen_IsReadPastAndDrawsNothing()
     {
         var rec = new CommandRecorder();

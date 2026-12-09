@@ -26,6 +26,7 @@ const shown = { switch: null, fire: null, ready: null, heat: null, locked: null 
 
 // FrameReport (C#): what the numbers game.Frame returns are. Change the two together.
 const R = { State: 0, WheelDeg: 1, PitchDeg: 2, Steer: 3, Gas: 4, Brake: 5, FireReady: 6, GunHeat: 7, GunsLocked: 8, UpdateMs: 9, DrawMs: 10, LabelsVersion: 11 };
+const MAX_FRAME_SECONDS = 0.25;            // as Core's stall cap
 let latest = null;                          // the latest FrameReport
 const labels = { version: -1, sw: '', fire: '' };   // SWITCH's and FIRE's labels, fetched when their version changes
 let frameStrings = [];                      // the latest string table (C# sends it only when it changes)
@@ -112,6 +113,7 @@ function wireControls() {
         buttons.keys = { clear: () => { keyGuns.down = false; } };
         window.addEventListener('keydown', e => {
             if (e.repeat) return;
+            if (!started || screens.holding) return;   // not behind the start or RECENTRE screen (the arrows still turn the phone there)
             if (e.key === ' ') keyGuns.down = true;
             else if (e.key === 's' || e.key === 'S') game.Switch();
             else if (e.key === 'f' || e.key === 'F') game.FireSelected();
@@ -144,10 +146,13 @@ function preventPageZoom() {
     const opts = { passive: false };
     document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, opts);
     document.addEventListener('touchmove', e => e.preventDefault(), opts);
+    // The second tap of a double tap is cancelled only where nothing is meant to be tapped: cancelling a touchend also
+    // cancels its click, so on a button or the start screen a quick tap after another (even another finger's) must stay.
     let lastEnd = 0;
     document.addEventListener('touchend', e => {
         const now = performance.now();
-        if (now - lastEnd < 400) e.preventDefault();   // the second tap of a double tap
+        const tappable = e.target instanceof Element && e.target.closest('button, #start');
+        if (!tappable && now - lastEnd < 400) e.preventDefault();
         lastEnd = now;
     }, opts);
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, e => e.preventDefault(), opts);
@@ -233,7 +238,8 @@ function frame(t) {
 function step(t) {
     if (failed) return;
     try {
-        const seconds = lastTime === null ? 0 : Math.max(0, (t - lastTime) / 1000);
+        // Seconds since the last frame, capped as Core caps a stall, so the effects never get more than the game does.
+        const seconds = lastTime === null ? 0 : Math.min(MAX_FRAME_SECONDS, Math.max(0, (t - lastTime) / 1000));
         lastTime = t;
         if (window.visualViewport && (Math.floor(window.visualViewport.width) !== view.w || Math.floor(window.visualViewport.height) !== view.h)) fit();
 

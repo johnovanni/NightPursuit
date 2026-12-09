@@ -49,6 +49,30 @@ public class TiltMapperTests
     }
 
     [Fact]
+    public void Calibrate_ReturnsWhetherItTookThePose()
+    {
+        var m = new TiltMapper();
+        Assert.False(m.Calibrate(0, 0, 0, 90));                  // a zero reading: nothing to take
+        Assert.False(m.Calibrate(double.NaN, 0, 0, 90));
+        Assert.False(m.Calibrated);
+        Assert.True(m.Calibrate(G, 0, 0, 90));
+        Assert.True(m.Calibrated);
+    }
+
+    [Fact]
+    public void Calibrate_Failed_KeepsTheEarlierNeutral()
+    {
+        var m = CalibratedAt(90);
+        var tilted = Pose(90, 20, 0);
+        var before = Settle(m, tilted, 90);
+        Assert.False(m.Calibrate(0, 0, 0, 90));                  // RECENTRE with an unusable reading
+        Assert.True(m.Calibrated);
+        var after = Settle(m, tilted, 90);
+        Assert.Equal(before.WheelDeg, after.WheelDeg, 9);
+        Assert.Equal(before.Steer, after.Steer, 9);
+    }
+
+    [Fact]
     public void HeldStill_AtNeutral_IsZero()
     {
         // Upright phone at angle 90: up = device (1, 0, 0).

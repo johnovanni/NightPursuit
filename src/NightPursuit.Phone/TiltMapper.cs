@@ -20,18 +20,23 @@ public sealed class TiltMapper
 
     public bool Calibrated { get; private set; }
 
-    /// <summary>Takes the current pose as neutral. Also detects browsers that report gravity with the opposite sign.</summary>
-    public void Calibrate(double ax, double ay, double az, double screenAngleDeg)
+    /// <summary>
+    /// Takes the current pose as neutral. Also detects browsers that report gravity with the opposite sign. Returns false,
+    /// and changes nothing (an earlier neutral stays), when the reading cannot be used: zero length or not a number.
+    /// </summary>
+    public bool Calibrate(double ax, double ay, double az, double screenAngleDeg)
     {
-        if (!TryAngles(ax, ay, az, screenAngleDeg, out double wheel, out double pitch, out double sy)) return;
+        if (!TryAngles(ax, ay, az, screenAngleDeg, out double wheel, out double pitch, out double sy)) return false;
         // Held like a wheel the OS keeps the screen content upright, so "up" has sy > 0 in the landscape screen frame.
-        _inverted = sy < 0;
-        if (_inverted && !TryAngles(-ax, -ay, -az, screenAngleDeg, out wheel, out pitch, out _)) return;
+        bool inverted = sy < 0;
+        if (inverted && !TryAngles(-ax, -ay, -az, screenAngleDeg, out wheel, out pitch, out _)) return false;
+        _inverted = inverted;
         _wheel0 = wheel;
         _pitch0 = pitch;
         _steer = _gas = _brake = 0;
         _tSteer = _tGas = _tBrake = _wheelRel = _pitchRel = 0;
         Calibrated = true;
+        return true;
     }
 
     public TiltReading Map(double ax, double ay, double az, double screenAngleDeg, double dt)

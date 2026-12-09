@@ -23,6 +23,9 @@ export const MOTION_MESSAGES = {
         'MOTION IS NOT AVAILABLE: NO MOTION READINGS ARRIVED, SO TILTING CANNOT STEER.\n' +
         'THIS GAME NEEDS A PHONE\'S MOTION SENSOR. ON A PHONE, ALLOW MOTION ACCESS FOR THIS SITE AND TAP AGAIN.\n' +
         'ON A COMPUTER, ADD ?tilt=sim TO THE ADDRESS TO STEER WITH THE ARROW KEYS.',
+    calibrate:
+        'MOTION IS NOT AVAILABLE: THE MOTION SENSOR\'S READING COULD NOT BE USED, SO TILTING CANNOT STEER.\n' +
+        'HOLD THE PHONE STILL, THE WAY YOU WANT TO DRIVE, AND TAP AGAIN.',
     insecure:
         'MOTION IS NOT AVAILABLE: THE PHONE ONLY SENDS MOTION READINGS TO A SECURE (HTTPS) PAGE.\n' +
         'OPEN THE GAME\'S HTTPS ADDRESS.',
@@ -37,6 +40,12 @@ export const PAUSE_NOTES = {
 const el = id => document.getElementById(id);
 
 /**
+ * How long an overlay ignores taps after it appears. iPhone Safari sends a tap's click after the finger lifts, so the
+ * tap that ended the game (a finale skip) or opened a menu could otherwise land on the overlay's button underneath it.
+ */
+const GHOST_CLICK_MS = 400;
+
+/**
  * @param {object} app  { game, onStarted(), clearHeld() } from main.js
  */
 export function initScreens(app) {
@@ -45,13 +54,23 @@ export function initScreens(app) {
     let asking = false;        // waiting for the motion sensor
     let pauseNote = '';
     let resultShown = false;
+    const shownAt = { start: 0, pauseMenu: 0, result: 0 };   // when each overlay last appeared
+
+    /** Shows or hides an overlay, noting when it appears. */
+    const setShown = (id, on) => {
+        const node = el(id);
+        if (on && node.hidden) shownAt[id] = performance.now();
+        node.hidden = !on;
+    };
+    /** A click on an overlay that just appeared is ignored (GHOST_CLICK_MS). */
+    const tooSoon = id => performance.now() - shownAt[id] < GHOST_CLICK_MS;
 
     const showHold = which => {
         mode = which;
         el('startText').textContent = which === 'start' ? HOLD_TO_START : HOLD_TO_RESUME;
         setNote('', false);
-        el('start').hidden = false;
-        el('pauseMenu').hidden = true;
+        setShown('start', true);
+        setShown('pauseMenu', false);
     };
 
     const setNote = (text, bad) => {
@@ -62,7 +81,7 @@ export function initScreens(app) {
     // The start tap (a click: iPhone Safari asks for motion access only from a tap). Calibrates on the tap.
     el('start').addEventListener('click', async e => {
         e.preventDefault();
-        if (asking) return;
+        if (asking || tooSoon('start')) return;
         asking = true;
         const pending = requestMotion();   // called before anything else is awaited, so Safari counts it as the tap's
         if (!sim.on) setNote(MOTION_MESSAGES.waiting, false);
@@ -73,21 +92,29 @@ export function initScreens(app) {
             return;   // play does not start
         }
         const r = reading();
-        game.Calibrate(r.ax, r.ay, r.az, r.angle);
+        if (!game.Calibrate(r.ax, r.ay, r.az, r.angle)) {   // a reading of zero length or not a number
+            setNote(MOTION_MESSAGES.calibrate, true);
+            return;   // play does not start (RECENTRE: the old neutral stays and the screen stays up)
+        }
         el('start').hidden = true;
         setNote('', false);
         if (mode === 'recentre') game.Resume();
         else app.onStarted();
     });
 
-    el('resume').addEventListener('click', () => { game.Resume(); el('pauseMenu').hidden = true; });
-    el('recentre').addEventListener('click', () => showHold('recentre'));
+    el('resume').addEventListener('click', () => {
+        if (tooSoon('pauseMenu')) return;
+        game.Resume();
+        el('pauseMenu').hidden = true;
+    });
+    el('recentre').addEventListener('click', () => { if (!tooSoon('pauseMenu')) showHold('recentre'); });
     el('restart').addEventListener('click', () => {
-        if (!game.CanRestart()) return;
+        if (tooSoon('pauseMenu') || !game.CanRestart()) return;
         game.Restart();
         el('pauseMenu').hidden = true;
     });
     el('again').addEventListener('click', () => {
+        if (tooSoon('result')) return;
         game.Restart();
         el('result').hidden = true;
         resultShown = false;
@@ -113,7 +140,7 @@ export function initScreens(app) {
         update(state) {
             const holding = !el('start').hidden;
             const paused = state === S.Paused && !holding;
-            if (paused !== !el('pauseMenu').hidden) el('pauseMenu').hidden = !paused;
+            if (paused !== !el('pauseMenu').hidden) setShown('pauseMenu', paused);
             if (paused) {
                 if (el('pauseNote').textContent !== pauseNote) el('pauseNote').textContent = pauseNote;
                 const can = game.CanRestart();
@@ -128,7 +155,7 @@ export function initScreens(app) {
             if (over && !resultShown) {
                 el('resultTitle').textContent = game.ResultTitle();
                 el('resultLines').textContent = game.ResultLines().join('\n');
-                el('result').hidden = false;
+                setShown('result', true);
                 resultShown = true;
                 app.clearHeld();
             } else if (!over && resultShown) {

@@ -76,9 +76,12 @@ public static partial class GameInterop
     [return: JSMarshalAs<JSType.Array<JSType.String>>]
     public static string[] Labels() => [Session.SwitchLabel, Session.FireLabel];
 
-    /// <summary>Takes the phone's current pose as neutral (the start tap, RECENTRE).</summary>
+    /// <summary>
+    /// Takes the phone's current pose as neutral (the start tap, RECENTRE). False when the reading could not be used (the
+    /// page then says motion is not available; an earlier neutral stays).
+    /// </summary>
     [JSExport]
-    public static void Calibrate(double ax, double ay, double az, double angle) => Mapper.Calibrate(ax, ay, az, angle);
+    public static bool Calibrate(double ax, double ay, double az, double angle) => Mapper.Calibrate(ax, ay, az, angle);
 
     [JSExport]
     public static bool Calibrated() => Mapper.Calibrated;

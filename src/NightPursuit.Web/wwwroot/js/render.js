@@ -9,6 +9,12 @@ const CAPS = ['butt', 'round', 'square'];
 const TWO_PI = 2 * Math.PI;
 
 /**
+ * A radius for ellipse() and roundRect(): below 0 counts as 0. Canvas throws on a negative radius, and one throw would stop
+ * the game for good; a shrinking effect can pass 0 for a frame. (Not a number is left alone: canvas then draws nothing.)
+ */
+const radius = r => (r < 0 ? 0 : r);
+
+/**
  * Draws a frame. The canvas is cleared to black and scaled by <dpr> (the commands are in CSS pixels).
  * @param {CanvasRenderingContext2D} ctx
  * @param {ArrayLike<number>} d the frame's numbers
@@ -70,10 +76,10 @@ export function replay(ctx, d, strings, dpr) {
                 ctx.rect(d[i], d[i + 1], d[i + 2], d[i + 3]);
                 i += 4;
             } else if (type === 2) {
-                ctx.roundRect(d[i], d[i + 1], d[i + 2], d[i + 3], { x: d[i + 4], y: d[i + 5] });
+                ctx.roundRect(d[i], d[i + 1], d[i + 2], d[i + 3], { x: radius(d[i + 4]), y: radius(d[i + 5]) });
                 i += 6;
             } else if (type === 3) {
-                const cx = d[i], cy = d[i + 1], rx = d[i + 2], ry = d[i + 3];
+                const cx = d[i], cy = d[i + 1], rx = radius(d[i + 2]), ry = radius(d[i + 3]);
                 i += 4;
                 ctx.moveTo(cx + rx, cy);
                 ctx.ellipse(cx, cy, rx, ry, 0, 0, TWO_PI, false);
@@ -98,7 +104,7 @@ export function replay(ctx, d, strings, dpr) {
                             else for (let p = 0; p < pts; p++, i += 2) ctx.moveTo(d[i], d[i + 1]);
                         } else {
                             if (draw) {
-                                if (line) ctx.ellipse(d[i], d[i + 1], d[i + 2], d[i + 3], d[i + 4], d[i + 5], d[i + 6], d[i + 7] !== 0);
+                                if (line) ctx.ellipse(d[i], d[i + 1], radius(d[i + 2]), radius(d[i + 3]), d[i + 4], d[i + 5], d[i + 6], d[i + 7] !== 0);
                                 else ctx.moveTo(d[i + 8], d[i + 9]);
                             }
                             i += 10;
@@ -134,7 +140,7 @@ export function replay(ctx, d, strings, dpr) {
                 case 2: {   // ROUNDRECT
                     const f = fill(), s = stroke();
                     ctx.beginPath();
-                    ctx.roundRect(d[i], d[i + 1], d[i + 2], d[i + 3], { x: d[i + 4], y: d[i + 5] });
+                    ctx.roundRect(d[i], d[i + 1], d[i + 2], d[i + 3], { x: radius(d[i + 4]), y: radius(d[i + 5]) });
                     i += 6;
                     if (f) ctx.fill();
                     if (s) ctx.stroke();
@@ -143,7 +149,7 @@ export function replay(ctx, d, strings, dpr) {
                 case 3: {   // ELLIPSE
                     const f = fill(), s = stroke();
                     ctx.beginPath();
-                    ctx.ellipse(d[i], d[i + 1], d[i + 2], d[i + 3], 0, 0, TWO_PI, false);
+                    ctx.ellipse(d[i], d[i + 1], radius(d[i + 2]), radius(d[i + 3]), 0, 0, TWO_PI, false);
                     i += 4;
                     if (f) ctx.fill();
                     if (s) ctx.stroke();

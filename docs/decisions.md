@@ -2107,3 +2107,22 @@ moves the largest part, C# recording in the interpreter:
    Its gain would be in filling the wide translucent halo strokes on the GPU, not measurable here. Stays FULL by default;
    `?glow=nohalo|light` remains for the try-out. Windows is untouched.
 *Cost to change:* low each (a constant, a project property, or a default).
+
+**D235. Hardening the web page (from Task 9's review).**
+- A start or RECENTRE tap whose motion reading cannot be used (zero length or not a number) now says "MOTION IS NOT
+  AVAILABLE: THE MOTION SENSOR'S READING COULD NOT BE USED, SO TILTING CANNOT STEER. / HOLD THE PHONE STILL, THE WAY YOU
+  WANT TO DRIVE, AND TAP AGAIN." in red and play does not start (before: play started with dead controls).
+  `TiltMapper.Calibrate` returns whether it took the pose and leaves the earlier neutral alone when it did not (checking
+  `Calibrated` afterwards would say true on a failed RECENTRE because of the earlier neutral).
+- `?tilt=sim`'s S, F, P and Space act only after the start tap and not behind the RECENTRE screen; the arrow keys still
+  turn the simulated phone there (that is how you "hold the phone" before tapping).
+- The double-tap blocker cancels a quick second touch only where nothing is meant to be tapped: a touch ending on a
+  button or the start screen is never cancelled (cancelling the touchend cancels its click, which swallowed quick taps on
+  RESUME, RECENTRE, RESTART, PLAY AGAIN and the start screen).
+- The seconds since the last frame are capped at 0.25 s in JavaScript too, so the effects never get more time than the
+  game (Core caps a stall at 0.25 s).
+- render.js (and its C# mirror in the tests) draw a negative ellipse or corner radius as 0: canvas throws on one, and a
+  throw stops the game for good. The recorded format is unchanged.
+- The start screen, the pause menu and the result ignore taps for 400 ms after they appear: iPhone Safari sends a tap's
+  click when the finger lifts, so the tap that skipped the finale could land on PLAY AGAIN.
+*Cost to change:* none each.

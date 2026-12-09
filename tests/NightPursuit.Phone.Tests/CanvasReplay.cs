@@ -69,12 +69,12 @@ public static class CanvasReplay
                 }
                 else if (type == 2)
                 {
-                    double x = Next(), y = Next(), w = Next(), h = Next(), rx = Next(), ry = Next();
+                    double x = Next(), y = Next(), w = Next(), h = Next(), rx = Radius(Next()), ry = Radius(Next());
                     Emit("roundRect", x, y, w, h, rx, ry);
                 }
                 else if (type == 3)
                 {
-                    double cx = Next(), cy = Next(), rx = Next(), ry = Next();
+                    double cx = Next(), cy = Next(), rx = Radius(Next()), ry = Radius(Next());
                     Emit("moveTo", cx + rx, cy);
                     Emit("ellipse", cx, cy, rx, ry, 0, 0, 2 * Math.PI, 0);
                     log.Add("closePath");
@@ -106,7 +106,7 @@ public static class CanvasReplay
                             }
                             else
                             {
-                                double cx = Next(), cy = Next(), rx = Next(), ry = Next(), rot = Next(), a0 = Next(), a1 = Next(), ccw = Next(), ex = Next(), ey = Next();
+                                double cx = Next(), cy = Next(), rx = Radius(Next()), ry = Radius(Next()), rot = Next(), a0 = Next(), a1 = Next(), ccw = Next(), ex = Next(), ey = Next();
                                 if (!draw) continue;
                                 if (line) Emit("ellipse", cx, cy, rx, ry, rot, a0, a1, ccw);
                                 else Emit("moveTo", ex, ey);
@@ -155,7 +155,7 @@ public static class CanvasReplay
                 case 2:   // ROUNDRECT
                 {
                     bool fill = Fill(), stroke = Stroke();
-                    double x = Next(), y = Next(), w = Next(), h = Next(), rx = Next(), ry = Next();
+                    double x = Next(), y = Next(), w = Next(), h = Next(), rx = Radius(Next()), ry = Radius(Next());
                     log.Add("beginPath");
                     Emit("roundRect", x, y, w, h, rx, ry);
                     if (fill) log.Add("fill");
@@ -165,7 +165,7 @@ public static class CanvasReplay
                 case 3:   // ELLIPSE
                 {
                     bool fill = Fill(), stroke = Stroke();
-                    double cx = Next(), cy = Next(), rx = Next(), ry = Next();
+                    double cx = Next(), cy = Next(), rx = Radius(Next()), ry = Radius(Next());
                     log.Add("beginPath");
                     Emit("ellipse", cx, cy, rx, ry, 0, 0, 2 * Math.PI, 0);
                     if (fill) log.Add("fill");
@@ -224,6 +224,9 @@ public static class CanvasReplay
         }
         return log;
     }
+
+    /// <summary>As render.js: a radius below 0 counts as 0 (canvas throws on one).</summary>
+    static double Radius(double r) => r < 0 ? 0 : r;
 
     public static string F(double v) => (Math.Round(v, 6) + 0.0).ToString("0.######", CultureInfo.InvariantCulture);
 }
