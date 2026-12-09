@@ -77,14 +77,19 @@ public static partial class GameInterop
     public static string[] Labels() => [Session.SwitchLabel, Session.FireLabel];
 
     /// <summary>
-    /// Takes the phone's current pose as neutral (the start tap, RECENTRE). False when the reading could not be used (the
-    /// page then says motion is not available; an earlier neutral stays).
+    /// Takes the phone's current pose as neutral (the start tap, RECENTRE). False when the reading could not be used or the
+    /// phone is held too flat (<see cref="CalibrationTooFlat"/>; an earlier neutral stays).
     /// </summary>
     [JSExport]
     public static bool Calibrate(double ax, double ay, double az, double angle) => Mapper.Calibrate(ax, ay, az, angle);
 
     [JSExport]
     public static bool Calibrated() => Mapper.Calibrated;
+
+    /// <summary>The latest <see cref="Calibrate"/> was refused because the phone was held too flat (the page then asks for
+    /// it more upright).</summary>
+    [JSExport]
+    public static bool CalibrationTooFlat() => Mapper.LastRefusal == CalibrationRefusal.TooFlat;
 
     // --- the session --------------------------------------------------------------------------------------------
 

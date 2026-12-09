@@ -60,6 +60,68 @@ public class TiltMapperTests
     }
 
     [Fact]
+    public void Calibrate_PhoneTooFlat_IsRefused()
+    {
+        // Lying nearly flat (top edge 85 degrees away): the screen-up part of gravity is about 0.09 of it, too little to
+        // tell up from down or to measure the wheel.
+        var m = new TiltMapper();
+        var (x, y, z) = Pose(90, 0, 85);
+        Assert.False(m.Calibrate(x, y, z, 90));
+        Assert.False(m.Calibrated);
+        Assert.Equal(CalibrationRefusal.TooFlat, m.LastRefusal);
+        Assert.False(m.Calibrate(0, 0, G, 90));                  // dead flat, screen up
+        Assert.Equal(CalibrationRefusal.TooFlat, m.LastRefusal);
+        Assert.False(m.Calibrate(0, 0, -G, 90));                 // dead flat, screen down
+        Assert.Equal(CalibrationRefusal.TooFlat, m.LastRefusal);
+    }
+
+    [Fact]
+    public void Calibrate_PhoneTooFlat_KeepsTheEarlierNeutral()
+    {
+        var m = CalibratedAt(90);
+        var tilted = Pose(90, 20, 0);
+        var before = Settle(m, tilted, 90);
+        var flat = Pose(90, 0, 85);
+        Assert.False(m.Calibrate(flat.X, flat.Y, flat.Z, 90));   // RECENTRE with the phone lying back
+        Assert.True(m.Calibrated);
+        Assert.Equal(before.WheelDeg, Settle(m, tilted, 90).WheelDeg, 9);
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(270)]
+    public void Calibrate_Upright_IsAccepted(double angle)
+    {
+        var m = new TiltMapper();
+        var (x, y, z) = Pose(angle, 0, 0);
+        Assert.True(m.Calibrate(x, y, z, angle));
+        Assert.Equal(CalibrationRefusal.None, m.LastRefusal);
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(270)]
+    public void Calibrate_NearlyFlatButJustUprightEnough_IsAccepted(double angle)
+    {
+        // Top edge tilted away until the screen-up part of gravity is 0.35 (about 69.5 degrees): still accepted,
+        // for either sign convention.
+        double pitch = Math.Acos(0.35) * 180 / Math.PI;
+        var (x, y, z) = Pose(angle, 0, pitch);
+        Assert.True(new TiltMapper().Calibrate(x, y, z, angle));
+        Assert.True(new TiltMapper().Calibrate(-x, -y, -z, angle));
+    }
+
+    [Fact]
+    public void Calibrate_UnusableReading_SaysSo()
+    {
+        var m = new TiltMapper();
+        Assert.False(m.Calibrate(0, 0, 0, 90));
+        Assert.Equal(CalibrationRefusal.Unusable, m.LastRefusal);
+        Assert.False(m.Calibrate(double.NaN, 0, 0, 90));
+        Assert.Equal(CalibrationRefusal.Unusable, m.LastRefusal);
+    }
+
+    [Fact]
     public void Calibrate_Failed_KeepsTheEarlierNeutral()
     {
         var m = CalibratedAt(90);
