@@ -18,10 +18,17 @@ internal static class BossBar
     /// <summary>The block's height in pixels: the bar block grows with the text size (the warning lines start below it).</summary>
     public static double BlockHeight(HudLayout l) => l.T(Height);
 
-    /// <summary>The dark panel behind the bar: a little wider at larger text, as far as the room beside the readouts allows.</summary>
+    /// <summary>
+    /// The dark panel behind the bar: a little wider at larger text, as far as the room beside the readouts allows. When the
+    /// readouts are moved in from the right edge (the phone), it also stops short of their label column, down to its width at
+    /// the normal text size.
+    /// </summary>
     public static Rect PanelBounds(HudLayout l)
     {
-        double k = l.K, width = (Width * k + l.Grow(60)), x = l.HalfWidth - width / 2, y = Top * k;
+        double k = l.K, width = (Width * k + l.Grow(60));
+        if (l.Profile.ReadoutsInset > 0)
+            width = Math.Max(Width * k, Math.Min(width, 2 * (Hud.ReadoutLabelsLeft(l) - 6 * k - 4 * k - l.HalfWidth)));
+        double x = l.HalfWidth - width / 2, y = Top * k;
         return new Rect(x - 4 * k, y - 2 * k, width + 8 * k, BlockHeight(l) + 4 * k);
     }
 

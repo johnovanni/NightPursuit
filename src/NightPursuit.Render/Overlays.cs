@@ -127,8 +127,19 @@ internal static class Overlays
     /// <summary>Screen row of the right chevron's point: clears the radar's top edge.</summary>
     static double RightChevronY(HudLayout l) => Math.Min(l.Height * 0.55, l.Height - 332 * l.K);
 
-    /// <summary>Screen row of the left chevron's point: as the right one, but below the weapon panel, which owns the left edge down to its bottom.</summary>
-    internal static double LeftChevronY(HudLayout l) => Math.Max(RightChevronY(l), WeaponPanel.Bounds(l).Bottom + 34 * l.K);
+    /// <summary>
+    /// Screen row of the left chevron's point: as the right one, but below the weapon panel, which owns the left edge down to its
+    /// bottom. Without the weapon panel (the phone) the two are level.
+    /// </summary>
+    internal static double LeftChevronY(HudLayout l) =>
+        l.Profile.ShowWeaponPanel ? Math.Max(RightChevronY(l), WeaponPanel.Bounds(l).Bottom + 34 * l.K) : RightChevronY(l);
+
+    /// <summary>The room a warning chevron takes at the left (<paramref name="side"/> &lt; 0) or right edge, with a little to spare for its glow.</summary>
+    internal static Rect ArrowBounds(HudLayout l, int side)
+    {
+        double k = l.K, y = side < 0 ? LeftChevronY(l) : RightChevronY(l);
+        return new Rect(side < 0 ? 0 : l.Width - 44 * k, y - (ChevronHalfHeight + 4) * k, 44 * k, 2 * (ChevronHalfHeight + 4) * k);
+    }
 
     /// <summary>True when a row of small text starting at <paramref name="textTop"/> would stay clear of the left chevron (with a 2-unit gap).</summary>
     internal static bool LeftChevronClear(HudLayout l, double textTop) =>
@@ -225,18 +236,19 @@ internal static class Overlays
     }
 
     /// <summary>
-    /// The controls help. Its box sits between the weapon panel and (where they share rows) the radar, 10 px clear of each,
-    /// as near the centre as it can, and up to 800 px wide. When that gap is too narrow for the longest line plus its
-    /// padding (tiny windows), it is centred over everything instead, so no line is ever cut off.
+    /// The controls help. Its box sits between the weapon panel (the screen's left edge when the profile has none) and
+    /// (where they share rows) the radar, 10 px clear of each, as near the centre as it can, and up to 800 px wide. When that
+    /// gap is too narrow for the longest line plus its padding (tiny windows), it is centred over everything instead, so no
+    /// line is ever cut off. Returns the box.
     /// </summary>
-    public static void DrawHelp(IDrawingContext dc, HudLayout l, ControlLabels labels)
+    public static Rect DrawHelp(IDrawingContext dc, HudLayout l, ControlLabels labels)
     {
         var helpLines = labels.HelpLines;
         double k = l.K, kt = l.T(1), lineH = 22 * k * (1 + 0.6 * (l.TextScale - 1)), pad = 22 * kt, margin = 10 * k;   // lines grow less than the text, so the taller box still fits
         // 0.28 of the height; at a large text size the taller box moves up so its bottom stays on screen.
         double height = helpLines.Count * lineH + 30 * kt;
         double top = Math.Max(Math.Min(l.Height * 0.28, l.Height - height - margin), Mirror.Bounds(l).Bottom + 4 * k);
-        double left = WeaponPanel.Bounds(l).Right + margin, right = l.Width - margin;
+        double left = (l.Profile.ShowWeaponPanel ? WeaponPanel.Bounds(l).Right : 0) + margin, right = l.Width - margin;
         var radar = Radar.Bounds(l);
         if (top + height > radar.Top) right = Math.Min(right, radar.Left - margin);
         double needed = l.TextWidth(LongestHelpLine(helpLines), 14.5) + 2 * pad;
@@ -259,6 +271,7 @@ internal static class Overlays
             l.Text(dc, helpLines[i], r.X + pad, y, i == 0 ? 17 : 14.5, i == 0 ? Neon.TextAmber : Neon.TextWhite, bold: i == 0);
             y += lineH;
         }
+        return r;
     }
 
     static string LongestHelpLine(IReadOnlyList<string> lines)

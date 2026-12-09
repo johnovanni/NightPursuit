@@ -19,7 +19,7 @@ internal static class HeatMeterView
     static readonly Pen Tick = MakePen(Neon.White, 1);
 
     /// <summary>Where the meter draws: inside <see cref="Hud.ReadoutBounds"/>, clear of the car-state rows (which end near 152) and of the right edge arrow.</summary>
-    public static Rect Bounds(HudLayout l) => new(l.Width - l.T(214), l.T(158), l.T(198), l.T(38));   // the readout block above it grows with the text, so this moves down with it
+    public static Rect Bounds(HudLayout l) => new(l.ReadoutsRight - l.T(214), l.T(158), l.T(198), l.T(38));   // the readout block above it grows with the text, so this moves down with it
 
     public static Color Colour(HeatLevel level) => level switch
     {

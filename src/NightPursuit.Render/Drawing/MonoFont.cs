@@ -29,13 +29,14 @@ public static class MonoFont
     public static double DrawSize(double size) => size * ConsolasAdvance / SystemAdvance;
 
     /// <summary>
-    /// The size Consolas would give <paramref name="text"/> at <paramref name="size"/>: every character one advance (so
-    /// <see cref="TextSize.Width"/> and <see cref="TextSize.WidthIncludingTrailingWhitespace"/> are equal), one line high.
-    /// Regular and bold measure alike.
+    /// The size Consolas would give <paramref name="text"/> at <paramref name="size"/>: every character one advance, one line
+    /// high. As WPF's <c>FormattedText</c>: <see cref="TextSize.Width"/> leaves out trailing white space (so right-aligned and
+    /// centred text lines up as on Windows), <see cref="TextSize.WidthIncludingTrailingWhitespace"/> keeps it. Regular and bold
+    /// measure alike.
     /// </summary>
     public static TextSize Measure(string text, double size)
     {
-        double width = text.Length * ConsolasAdvance * size;
-        return new TextSize(width, ConsolasLineHeight * size, width);
+        int trimmed = text.AsSpan().TrimEnd().Length;
+        return new TextSize(trimmed * ConsolasAdvance * size, ConsolasLineHeight * size, text.Length * ConsolasAdvance * size);
     }
 }

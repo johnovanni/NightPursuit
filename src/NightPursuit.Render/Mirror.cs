@@ -11,13 +11,17 @@ internal static class Mirror
 {
     // The mirror is too small to tell the boss looks apart: every boss is one box, at one scale, whatever its BossLook.
     const double BossScale = 1.3;
-    /// <summary>The mirror's rectangle, so the world layer can keep clear of it.</summary>
-    public static Rect Bounds(HudLayout l) => new(l.HalfWidth - 200 * l.K, 10 * l.K, 400 * l.K, 86 * l.K);
+    /// <summary>The mirror's rectangle, so the world layer can keep clear of it. It scales with <see cref="HudLayout.MirrorScale"/> (1 on Windows).</summary>
+    public static Rect Bounds(HudLayout l)
+    {
+        double k = l.K * l.MirrorScale;
+        return new(l.HalfWidth - 200 * k, 10 * k, 400 * k, 86 * k);
+    }
 
     public static void Draw(IDrawingContext dc, HudLayout l, World w, Projector cam)
     {
         var view = cam.View;
-        double k = l.K;
+        double k = l.K * l.MirrorScale;
         var m = Bounds(l);
         dc.DrawRectangle(Neon.Black, null, m);
         LineArt.Draw(dc, new RectangleGeometry(m), LineArt.Detail(Neon.Cyan, 1));

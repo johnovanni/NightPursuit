@@ -134,7 +134,7 @@ public class FrameRendererTests
         Assert.Contains("NIGHT PURSUIT  -  CONTROLS", texts);   // the help is on until the first gas
         Assert.Equal(rec.Calls.Count(c => c.Op == "push"), rec.Calls.Count(c => c.Op == "pop"));
         Assert.Equal(1.25, renderer.Layout.Dpi);
-        Assert.Contains(renderer.HudRects(state), r => r.Name == "weapon panel");
+        Assert.Contains(renderer.HudRects(), r => r.Name == "weapon panel");
     }
 
     [Fact]
@@ -151,8 +151,154 @@ public class FrameRendererTests
         Assert.DoesNotContain("GUN HEAT", texts);
         Assert.Contains("TURN THE PHONE TO STEER", texts);
         Assert.DoesNotContain("NIGHT PURSUIT  -  CONTROLS", texts);
-        var names = renderer.HudRects(state).Select(r => r.Name).ToList();
-        Assert.Equal(["radar", "mirror", "readouts"], names);   // no boss in this run, no weapon panel
+        var names = renderer.HudRects().Select(r => r.Name).ToList();
+        // No boss in this run, no weapon panel; the help is showing.
+        Assert.Equal(["radar", "mirror", "readouts", "driving", "left arrow", "right arrow", "help"], names);
+    }
+
+    static (FrameRenderer Renderer, FrameState State, Recorder Rec) Drawn(double w, double h, FrameState? state = null)
+    {
+        var r = new FrameRenderer();
+        var s = state ?? new FrameState { Run = ProvingGround() };
+        var rec = new Recorder();
+        r.Draw(rec, w, h, 1, s);
+        return (r, s, rec);
+    }
+
+    [Fact]
+    public void HudRects_EmptyBeforeTheFirstFrame()
+    {
+        Assert.Empty(new FrameRenderer().HudRects());
+    }
+
+    [Fact]
+    public void HudRects_EmptyAfterAFrameThatDrewNoHud()
+    {
+        var (r, s, rec) = Drawn(1280, 720);
+        Assert.NotEmpty(r.HudRects());
+        r.Draw(rec, 1280, 720, 1, new FrameState());   // no run: black only
+        Assert.Empty(r.HudRects());
+        r.Draw(rec, 1280, 720, 1, s);
+        Assert.NotEmpty(r.HudRects());
+        r.Draw(rec, 40, 40, 1, s);                     // too small to draw anything legible
+        Assert.Empty(r.HudRects());
+        r.Draw(rec, 0, 720, 1, s);
+        Assert.Empty(r.HudRects());
+    }
+
+    [Fact]
+    public void HudRects_BossBar_IsWhatTheLastFrameDrew()
+    {
+        var run = ProvingGround();
+        var (r, s, rec) = Drawn(1280, 720, new FrameState { Run = run });
+        Assert.DoesNotContain(r.HudRects(), x => x.Name == "boss bar");
+        run.World.Player.Distance += run.Director.DistanceRemaining(run.World);
+        run.World.Player.Speed = 40;
+        run.Update(ControlFrame.Empty, NightPursuit.Core.Simulation.World.Step);
+        var boss = run.Director.Boss!;
+        Assert.DoesNotContain(r.HudRects(), x => x.Name == "boss bar");   // the boss is on the road, but the last frame had no bar
+        r.Draw(rec, 1280, 720, 1, s);
+        Assert.Contains(r.HudRects(), x => x.Name == "boss bar");
+        run.World.Destroy(boss, NightPursuit.Core.Simulation.KillCause.Missile);
+        run.Update(ControlFrame.Empty, NightPursuit.Core.Simulation.World.Step);
+        Assert.Contains(r.HudRects(), x => x.Name == "boss bar");         // still the last frame's, until the next one is drawn
+        r.Draw(rec, 1280, 720, 1, s);
+        Assert.DoesNotContain(r.HudRects(), x => x.Name == "boss bar");
+    }
+
+    [Fact]
+    public void HudRects_HelpOnlyWhileItShows()
+    {
+        var (r, s, rec) = Drawn(1280, 720);
+        Assert.Contains(r.HudRects(), x => x.Name == "help");
+        s.ShowHelp = false;
+        r.Draw(rec, 1280, 720, 1, s);
+        Assert.DoesNotContain(r.HudRects(), x => x.Name == "help");
+    }
+
+    [Fact]
+    public void Draw_LetsGoOfTheSurfaceAtTheEnd()
+    {
+        var (r, _, _) = Drawn(1280, 720);
+        Assert.Throws<InvalidOperationException>(() => r.Layout.TextWidth("X", 13));   // nothing keeps the last frame's surface alive
+    }
+
+    [Fact]
+    public void Draw_PixelsPerDip_IsKeptButDoesNotChangeText()
+    {
+        var a = new Recorder();
+        var b = new Recorder();
+        var s = new FrameState { Run = ProvingGround() };
+        new FrameRenderer().Draw(a, 1280, 720, 1, s);
+        new FrameRenderer().Draw(b, 1280, 720, 2.5, s);
+        Assert.Equal(a.Calls.Where(c => c.Op == "text").Select(c => ((string)c.A!, (TextStyle)c.B!)),
+                     b.Calls.Where(c => c.Op == "text").Select(c => ((string)c.A!, (TextStyle)c.B!)));
+    }
+
+    [Fact]
+    public void WindowsProfile_KeepsTheWindowsPlaces()
+    {
+        // The phone's profile knobs leave Windows where it always was: same readouts, mirror, chevrons and help box.
+        var (r, _, _) = Drawn(1280, 720);
+        var l = r.Layout;
+        Assert.Equal(new Rect(1280 - 290, 0, 290, 200), Hud.ReadoutBounds(l));
+        Assert.Equal(new Rect(640 - 200, 10, 400, 86), Mirror.Bounds(l));
+        Assert.Equal(1, l.MirrorScale);
+        Assert.Equal(Math.Max(Math.Min(720 * 0.55, 720 - 332), WeaponPanel.Bounds(l).Bottom + 34), Overlays.LeftChevronY(l));
+        var help = r.HudRects().Single(x => x.Name == "help").Bounds;
+        Assert.True(help.Left >= WeaponPanel.Bounds(l).Right + 10 - 1e-9, $"{help}");
+    }
+
+    [Fact]
+    public void NoWeaponPanel_HelpAndLeftArrowUseTheFreedSpace()
+    {
+        var state = new FrameState { Run = ProvingGround(), Profile = new HudProfile(ShowWeaponPanel: false), TextScale = 1.5 };
+        var (r, _, _) = Drawn(956, 440, state);
+        var l = r.Layout;
+        double rightY = Math.Min(440 * 0.55, 440 - 332 * l.K);
+        Assert.Equal(rightY, Overlays.LeftChevronY(l));   // both arrows at one height: no panel to keep clear of
+        var help = r.HudRects().Single(x => x.Name == "help").Bounds;
+        Assert.True(help.Left < WeaponPanel.Bounds(l).Right + 10 * l.K, $"{help}");   // not pushed right of a panel that is not there
+        Assert.Equal(l.HalfWidth, help.Left + help.Width / 2, 6);                       // centred
+    }
+
+    [Fact]
+    public void NoDrivingDetail_LeavesSpeedAndMphOnly()
+    {
+        var state = new FrameState { Run = ProvingGround(), Profile = new HudProfile(ShowWeaponPanel: false, ShowDrivingDetail: false) };
+        var (r, _, rec) = Drawn(956, 440, state);
+        var texts = rec.Texts.ToList();
+        Assert.Contains("0", texts);
+        Assert.Contains("MPH", texts);
+        Assert.DoesNotContain("GAS", texts);
+        Assert.DoesNotContain("BRK", texts);
+        Assert.DoesNotContain(texts, t => t.Contains("NOSE"));
+        var driving = r.HudRects().Single(x => x.Name == "driving").Bounds;
+        Assert.True(driving.Width < 200 * r.Layout.K + 1, $"{driving}");
+        Assert.Equal(r.Layout.HoodTop, driving.Top);
+        Assert.Equal(440, driving.Bottom, 9);
+    }
+
+    [Fact]
+    public void ReadoutsInset_MovesReadoutsAndHeatMeter()
+    {
+        var state = new FrameState { Run = ProvingGround(), Profile = new HudProfile(false, false, ReadoutsInset: 60), TextScale = 1.5 };
+        var (r, _, _) = Drawn(956, 440, state);
+        var l = r.Layout;
+        Assert.Equal(956 - 60, Hud.ReadoutBounds(l).Right, 9);
+        Assert.Equal(956 - 60 - l.T(214), HeatMeterView.Bounds(l).Left, 9);
+        Assert.Equal(Hud.ReadoutBounds(l), r.HudRects().Single(x => x.Name == "readouts").Bounds);
+    }
+
+    [Fact]
+    public void PanelRects_MatchTheDrawnFrame()
+    {
+        var profile = new HudProfile(false, false, 60);
+        var state = new FrameState { Run = ProvingGround(), Profile = profile, TextScale = 1.7 };
+        var (r, _, _) = Drawn(844, 390, state);
+        var drawn = r.HudRects().ToDictionary(x => x.Name, x => x.Bounds);
+        foreach (var (name, bounds) in FrameRenderer.PanelRects(844, 390, 1.7, profile))
+            Assert.Equal(drawn[name], bounds);
     }
 
     [Fact]

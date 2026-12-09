@@ -42,6 +42,7 @@ internal static class Hud
         double mph = Units.MsToMph(p.Speed);
         l.Text(dc, $"{mph:0}", hw + 8 * k, top + 6 * k, 40, Neon.TextAmber, TextAlignment.Right, true);
         l.Text(dc, "MPH", hw + 16 * k, top + l.T(26), 15, Neon.TextGray);
+        if (!l.Profile.ShowDrivingDetail) return;   // the phone: its tilt gauge shows the pedals and the steering
 
         // Speed bar with the target marker.
         var bar = new Rect(hw - 170 * k, l.Height - 24 * k, 340 * k, 9 * k);
@@ -113,13 +114,59 @@ internal static class Hud
 
     /// <summary>Screen rectangle covered by the top-right readouts (score, armor, spare cars, boss or distance, no-grip and puncture timers, the heat meter), so scenery can keep clear of it.</summary>
     public static Rect ReadoutBounds(HudLayout l) =>
-        new(l.Width - l.T(290), 0, l.T(290), l.T(200));
+        new(l.ReadoutsRight - l.T(290), 0, l.T(290), l.T(200));
+
+    /// <summary>
+    /// The driving readouts on the hood, from the top of the hood to the bottom edge: the speed and "MPH" (as wide as three
+    /// digits), and with <see cref="HudProfile.ShowDrivingDetail"/> also the pedal bars, the speed bar and the steering bar
+    /// with the nose and status lines (as wide as the longest status line).
+    /// </summary>
+    public static Rect DrivingBounds(HudLayout l)
+    {
+        double k = l.K, hw = l.HalfWidth, adv = MonoFont.ConsolasAdvance;
+        double Px(double size) => Math.Max(8, size * k * l.TextScale);   // as HudLayout draws text: never below 8 pixels
+        double left = hw + 8 * k - 3 * adv * Px(40), right = hw + 16 * k + 3 * adv * Px(15);   // "155" right-aligned, "MPH" after it
+        if (l.Profile.ShowDrivingDetail)
+        {
+            double gas = hw - 236 * k - l.Grow(14);   // the GAS bar, 14 units wide, its label centred under it
+            left = Math.Min(Math.Min(left, hw - 170 * k), Math.Min(gas, gas + 7 * k - 1.5 * adv * Px(13)));
+            double steer = hw + 150 * k + l.Grow(60);
+            right = Math.Max(Math.Max(right, hw + 170 * k), steer + Math.Max(150 * k, 24 * adv * Px(15)));   // "CRUISE 155 MPH  OFF ROAD"
+        }
+        return new Rect(left, l.HoodTop, Math.Max(0, right - left), Math.Max(0, l.Height - l.HoodTop));
+    }
+
+    /// <summary>
+    /// The left edge of the readouts' label column ("ARMOR 100", "SPARE CARS"), worked out with Consolas's advance rather than
+    /// measured, so it needs no drawing surface (the phone's surface measures exactly so).
+    /// </summary>
+    internal static double ReadoutLabelsLeft(HudLayout l)
+    {
+        double kt = l.K * l.TextScale;
+        double rx = l.ReadoutsRight - 16 * kt, barX = rx - (160 * l.K + l.Grow(80));   // as DrawCarState places them
+        return barX - 8 * kt - 10 * MonoFont.ConsolasAdvance * Math.Max(8, 13 * kt);
+    }
+
+    /// <summary>
+    /// How big the mirror can be when the readouts are moved in from the right edge (<see cref="HudProfile.ReadoutsInset"/>):
+    /// full size when it stays left of their label column; otherwise small enough that its bottom stays above the armor row
+    /// and its right edge left of the score, but never under half size.
+    /// </summary>
+    internal static double MirrorScaleBesideReadouts(HudLayout l)
+    {
+        double k = l.K, kt = l.K * l.TextScale, gap = 6 * k;
+        if (l.HalfWidth + 200 * k + gap <= ReadoutLabelsLeft(l)) return 1;
+        double above = (40 * kt - gap) / (96 * k);   // the mirror's bottom is 96 units down; the armor row's top is 40
+        double scoreLeft = l.ReadoutsRight - 16 * kt - 11 * MonoFont.ConsolasAdvance * Math.Max(8, 18 * kt);   // "SCORE 00000"
+        double beside = (scoreLeft - gap - l.HalfWidth) / (200 * k);
+        return Math.Clamp(Math.Min(above, beside), 0.5, 1);
+    }
 
     static void DrawCarState(IDrawingContext dc, HudLayout l, MissionRun run)
     {
         var w = run.World;
         var p = w.Player;
-        double k = l.K * l.TextScale, rx = l.Width - 16 * k, barW = 160 * l.K + l.Grow(80), barX = rx - barW;
+        double k = l.K * l.TextScale, rx = l.ReadoutsRight - 16 * k, barW = 160 * l.K + l.Grow(80), barX = rx - barW;
         double labelX = barX - 8 * k;
 
         l.Text(dc, $"SCORE {w.Score:00000}", rx, 12 * k, 18, Neon.TextAmber, TextAlignment.Right, true);

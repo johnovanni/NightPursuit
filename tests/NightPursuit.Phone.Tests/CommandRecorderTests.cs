@@ -222,6 +222,17 @@ public class CommandRecorderTests
     }
 
     [Fact]
+    public void Text_Width_LeavesOutTrailingSpaces_AsWpfDoes()
+    {
+        var size = MonoFont.Measure("AB  ", 10);
+        Assert.Equal(2 * 10 * 0.5498, size.Width, 9);                            // FormattedText.Width: no trailing spaces
+        Assert.Equal(4 * 10 * 0.5498, size.WidthIncludingTrailingWhitespace, 9); // ...WidthIncludingTrailingWhitespace keeps them
+        Assert.Equal(4 * 10 * 0.5498, MonoFont.Measure("  AB", 10).Width, 9);    // leading spaces count
+        Assert.Equal(0, MonoFont.Measure("   ", 10).Width);
+        Assert.Equal(3 * 10 * 0.5498, MonoFont.Measure("   ", 10).WidthIncludingTrailingWhitespace, 9);
+    }
+
+    [Fact]
     public void Strings_AreDeduplicatedPerFrame()
     {
         var rec = new CommandRecorder();
