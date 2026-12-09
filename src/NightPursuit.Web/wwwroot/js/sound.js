@@ -433,7 +433,11 @@ function update(report, cues) {
     glide(live.whineOsc.frequency, WHINE.lowHz + (WHINE.highHz - WHINE.lowHz) * unit(v(R.WhineCloseness01)));
     scheduleSiren(ctx, live);
 
-    if (on && cues && s.buffers) for (let i = 0; i + 2 < cues.length; i += 3) playCue(cues[i] | 0, cues[i + 1], cues[i + 2]);
+    // Only into a running context: started while it is suspended (a refused resume, iPhone after a call or the lock
+    // screen), the cues would wait at a frozen time and all play at once when it runs again.
+    if (on && cues && s.buffers && ctx.state === 'running') {
+        for (let i = 0; i + 2 < cues.length; i += 3) playCue(cues[i] | 0, cues[i + 1], cues[i + 2]);
+    }
 }
 
 /** The siren's two tones, scheduled up to a quarter second ahead (a stall starts the pattern again from now). */

@@ -2364,8 +2364,8 @@ is checked against 11 px (§6.2); the controls, the hold screen and the could-no
 *Cost to change:* none (testing only).
 
 **D264. The page's volume law is Windows' mixer, not v/10.** The brief says "gains from volumes 0..10 as `v/10` like
-Windows' mixer", but Windows' mixer (`AudioMixer.Gain`) is 0 at 0, otherwise 3 dB a step with 10 = 1.0 (5 is about
-0.35, not 0.5). sound.js follows the mixer (`volumeGain`), so a setting sounds the same on both. *Cost to change:* one
+Windows' mixer", but Windows' mixer (`AudioMixer.Gain`) is 0 at 0, otherwise 3 dB a step with 10 = 1.0 (5 is -15 dB,
+about 0.18, not 0.5; the default music volume 7 is -9 dB, about 0.35). sound.js follows the mixer (`volumeGain`), so a setting sounds the same on both. *Cost to change:* one
 line in sound.js.
 
 **D265. How the page plays sound (Task 10).** (1) A tap starts sound only where it is on: the hold screen's tap when
