@@ -284,7 +284,7 @@ public static class PhoneScreens
             m.Buttons.Add(new(id + ":-", "−", Enabled: value > min));
             m.Buttons.Add(new(id + ":+", "+", Enabled: value < max));
         }
-        Toggle("sound", "SOUND", g.SoundOn, flow.IsIPhone ? "THE SILENT SWITCH MUTES IT" : null);
+        Toggle("sound", "SOUND", g.SoundOn, flow.IsIPhone ? "SILENT MODE MUTES IT" : null);
         Step("music", "MUSIC VOLUME", g.MusicVolume, PhoneFlow.VolumeMin, PhoneFlow.VolumeMax, dim: !g.SoundOn);
         Step("effects", "EFFECTS VOLUME", g.EffectsVolume, PhoneFlow.VolumeMin, PhoneFlow.VolumeMax, dim: !g.SoundOn);
         Step("steering", "STEERING", s.SteeringStep, TiltSteps.Min, TiltSteps.Max, SteeringLine(s.SteeringStep));

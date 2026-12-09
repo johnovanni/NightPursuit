@@ -19,7 +19,7 @@ public static class LayoutSamples
 
         // The title: plain, then with a saved game (the longest mission title), an update, the offline line and two notices.
         var plain = Flow(missions, new MemoryPhoneStore());
-        plain.BuildVersion = "VERSION 0.1.0 · 0123456";
+        plain.BuildVersion = "BUILD 0123456";
         plain.OfflineStatus = 1;
         Add("title", plain);
 
@@ -28,7 +28,7 @@ public static class LayoutSamples
         store.Values[PhoneStorage.ScoresKey] = "{";
         Save(store, new SavedCampaign(LongestTitle(missions), 99_999, 5));
         var saved = Flow(missions, store);
-        saved.BuildVersion = "VERSION 0.1.0 · 0123456";
+        saved.BuildVersion = "BUILD 0123456";
         saved.UpdateReady = true;
         saved.OfflineStatus = 0;
         Add("title-saved-update", saved);

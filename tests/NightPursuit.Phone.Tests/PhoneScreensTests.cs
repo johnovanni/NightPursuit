@@ -71,6 +71,7 @@ public class PhoneScreensTests
         Assert.Equal("Harbor Lights", set.Campaign[1].Title);
         Assert.Equal("proving-ground", set.Practice("proving-ground")!.Id);
         Assert.Equal("patrol-ground", set.Practice("patrol-ground")!.Id);
+        Assert.Same(set.Practice("patrol-ground"), set.Practice("  Patrol-Ground "));
         Assert.Null(set.Practice("mission-01"));
         Assert.Null(set.Practice("nope"));
         Assert.Null(set.Practice(""));

@@ -46,7 +46,7 @@ public class LayoutSamplesTests
         Assert.Single(scores.Lines, l => l.Text.EndsWith("NEW"));
 
         var settings = Sample("settings");
-        Assert.Equal("THE SILENT SWITCH MUTES IT", settings.Settings[0].Line);
+        Assert.Equal("SILENT MODE MUTES IT", settings.Settings[0].Line);
         Assert.NotNull(settings.Notice);
         Assert.Contains(Sample("pause-practice").Buttons, b => b.Id == "restart");
         var fullest = Sample("pause-practice-respawning");

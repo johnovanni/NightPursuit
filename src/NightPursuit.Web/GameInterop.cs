@@ -42,7 +42,7 @@ public static partial class GameInterop
     /// title, or the practice briefing of a <c>?mission=</c> test link. Called once, before the first frame.
     /// </summary>
     /// <param name="practiceId">The <c>?mission=</c> test link's name, or null.</param>
-    /// <param name="isIPhone">The page runs on an iPhone (the SOUND row mentions the silent switch).</param>
+    /// <param name="isIPhone">The page runs on an iPhone (the SOUND row mentions Silent Mode).</param>
     [JSExport]
     public static void Boot(string? practiceId, bool isIPhone)
     {
@@ -73,15 +73,14 @@ public static partial class GameInterop
         return new MissionSet(json);
     }
 
-    /// <summary>"VERSION 0.1.0 · 3B01A66" from the informational version "0.1.0+3b01a66…" (the commit cut to 7 places).</summary>
+    /// <summary>"BUILD 3B01A66" from the informational version "0.1.0+3b01a66…" (the commit cut to 7 places); null with no commit (a development build).</summary>
     internal static string? VersionLine(string? informational)
     {
         if (string.IsNullOrWhiteSpace(informational)) return null;
         int plus = informational.IndexOf('+');
-        string version = plus < 0 ? informational : informational[..plus];
-        string commit = plus < 0 ? "" : informational[(plus + 1)..];
+        string commit = plus < 0 ? "" : informational[(plus + 1)..].Trim();
         if (commit.Length > 7) commit = commit[..7];
-        return ("VERSION " + version + (commit.Length > 0 ? " · " + commit : "")).ToUpperInvariant();
+        return commit.Length > 0 ? ("BUILD " + commit).ToUpperInvariant() : null;
     }
 
     // --- each animation frame ---------------------------------------------------------------------------------

@@ -208,6 +208,7 @@ public class PhoneStorageTests
     [InlineData("{\"version\":1,\"missionIndex\":6,\"score\":0,\"spareCars\":3}")]
     [InlineData("{\"version\":1,\"missionIndex\":-1,\"score\":0,\"spareCars\":3}")]
     [InlineData("{\"version\":1,\"missionIndex\":1,\"score\":-5,\"spareCars\":3}")]
+    [InlineData("{\"version\":1,\"missionIndex\":1,\"score\":0,\"spareCars\":6}")]
     [InlineData("{\"version\":1,\"missionIndex\":1,\"score\":0,\"spareCars\":100}")]
     [InlineData("{\"version\":1,\"pendingScore\":{\"score\":0,\"missionReached\":2,\"finished\":false}}")]
     [InlineData("{\"version\":1,\"pendingScore\":{\"score\":10,\"missionReached\":7,\"finished\":false}}")]

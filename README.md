@@ -29,7 +29,7 @@ A phone-browser version plays the whole game, all six missions, steering by tilt
 <https://johnovanni.github.io/NightPursuit/> (it is live once GitHub Pages is turned on for this repository).
 
 On an iPhone: open the link in Safari, tap Share, then Add to Home Screen, and open it from the home screen. Turn the
-phone sideways, tap START GAME, and allow motion when Safari asks. Hold the phone like a steering wheel in the position
+phone sideways, tap START GAME, then DRIVE; Safari asks to allow motion at the tap on the hold screen. Hold the phone like a steering wheel in the position
 you want to drive in; to take a new straight-ahead later, pause and tap RECENTER. Turn the phone like a steering wheel to
 steer; tilt the top edge away from you for gas, toward you for brake. The screen stays on while you race. Locking the
 phone or switching apps pauses the game; RESUME then asks you to hold the phone and tap again.
@@ -38,7 +38,8 @@ The game is saved in the browser when each mission's result is known, so CONTINU
 briefing with your score and spare cars. High scores and settings are saved there too (Safari and the home-screen app
 keep separate copies). SETTINGS has sound, the music and effects volumes, how far you tilt for full steering and for
 full gas and brake, lighter steering at speed, and screen shake. Sound is off by default; turn SOUND on in SETTINGS (the
-music downloads on the first tap after that). Once the title says READY TO PLAY OFFLINE, the game plays without a
+music downloads on the first tap after that). Once the title in the home-screen app itself says READY TO PLAY OFFLINE (close the app fully, by swiping it away, and open it
+again once to be sure), the game plays without a
 network, and when a new version is out the title offers UPDATE.
 
 To practice one mission, add `?mission=patrol-ground` or `?mission=proving-ground` to the address.

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using NightPursuit.Core.Missions;
 using NightPursuit.Core.Session;
+using NightPursuit.Core.Simulation;
 
 namespace NightPursuit.Phone;
 
@@ -165,7 +166,7 @@ public sealed class PhoneStorage(IPhoneStore store)
             }
             if (Int(root, "missionIndex") is int m && m >= 0 && m < Campaign.MissionIds.Length
                 && Int(root, "score") is int sc && sc >= 0
-                && Int(root, "spareCars") is int cars && cars >= 0 && cars <= 99)
+                && Int(root, "spareCars") is int cars && cars >= 0 && cars <= ExtraCars.MaxSpare)
                 return new SavedCampaign(m, sc, cars);
             return null;
         }

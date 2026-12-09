@@ -2195,9 +2195,10 @@ The phone version (stage 2: the whole campaign) was built and tested in a deskto
 the service worker). Nothing below has been tried on a phone. Do the first four first.
 
 1. **Play from the home-screen icon, in Airplane Mode.** On the iPhone: open the link in Safari, tap Share, Add to Home
-   Screen, then wait until the title says READY TO PLAY OFFLINE (the first visit downloads about 13 MB; be on Wi-Fi).
-   Turn Airplane Mode on, open the icon, and play a mission. It should open full screen, sideways, and play with no
-   network. Safari and iPhone offline play have never been tried: if the title never says READY, or the game will not
+   Screen. The home-screen app keeps its own storage and offline copy, separate from Safari's, so open the icon while
+   online (Wi-Fi: the first visit downloads about 13 MB) and wait until the title in the app itself says READY TO PLAY
+   OFFLINE. Swipe the app away to close it fully. Turn Airplane Mode on and open the icon again: the game should load
+   full screen, sideways, and play a mission with no network, music included. Safari and iPhone offline play have never been tried: if the title never says READY, or the game will not
    open offline, tell us what it showed.
 2. **Real tilt.** Tilt the top edge away from you for gas and toward you for brake, holding the phone sideways both
    ways round. Does turning it clockwise steer right? In SETTINGS, try STEERING and GAS AND BRAKE (1 to 5): does full gas
@@ -2215,8 +2216,8 @@ the service worker). Nothing below has been tried on a phone. Do the first four 
    above about 8 ms or FRAME above about 12 ms, the next step is WebAssembly AOT (needs `dotnet workload install
    wasm-tools`, which needs your OK). Try `?glow=light` and `?glow=nohalo` too.
 5. **Sound** (turn SOUND on in SETTINGS; it is off by default). The first tap after that downloads the music (about 2.3 MB).
-   Play mission 1 to its boss, the Black Heron: does the music change when it appears? Do the effects play with the ringer switch
-   on and stop with it off (the page asks for "ambient" sound)? Does sound go quiet when you lock the phone or switch
+   Play mission 1 to its boss, the Black Heron: does the music change when it appears? Do the effects play with Silent Mode
+   off and stop with it on (set with the Action button or Control Center; the page asks for "ambient" sound)? Does sound go quiet when you lock the phone or switch
    apps, and come back after RESUME? Music from the offline copy (Airplane Mode, sound on) has never been tried on Safari.
 6. **Safari's motion permission:** does the prompt appear on the first tap, and does Allow work? What shows if you tap
    Don't Allow (the page should say motion is not available and not start)?
@@ -2433,7 +2434,7 @@ worker that waits behind a running one: the very first install also passes "inst
 first showed UPDATE by mistake (found in the development check, fixed). (5) UPDATE shows "UPDATING…" over the page,
 posts "skip-waiting" and reloads on `controllerchange`, or when the new worker is active (a page opened with a forced
 reload is not controlled and gets no `controllerchange`), or if it is thrown away; it does nothing unless the report's
-screen is the title. If another window of the game swapped the new build in first, UPDATE just reloads. (6) The worker
+screen is the title. If another window of the game swapped the new build in first, this window's `controllerchange` calls `showUpdateReady()`, `UpdateReady` becomes false and UPDATE disappears; that window keeps running the old build until it restarts. (6) The worker
 answers the music's range requests (`<audio>` asks for "bytes=0-1" first) with 206 and the part, cut from the cached
 file: Safari will not play media from a worker that answers them with the whole file. (7) Page loads at any address in
 the app that is not one of its files (`./?tilt=sim`, `./?mission=…`) get the cached index.html. *Cost to change:* small,
@@ -2491,8 +2492,8 @@ real audio load, a boss fight (no run reached a boss).
 *Cost to change:* none.
 
 **D271. The "SOUND OFF" mark needs no profile option.** The phone's `FrameState` never sets `SoundOff` (nor `NoSound`),
-so Render's `Hud.DrawSoundMark` is never reached and the HUD shows no mark on the phone; the setting is on the title,
-the pause menu and SETTINGS instead (§8 call 12, from the review: the mark would show in every game, under SWITCH). Windows
+so Render's `Hud.DrawSoundMark` is never reached and the HUD shows no mark on the phone; the setting is on the title
+and SETTINGS instead (§8 call 12, from the review: the mark would show in every game, under SWITCH). Windows
 still sets it from `Settings.SoundOn` (`GameLoop`). So the shared renderer needed no new profile flag. *Cost to change:*
 small (set `SoundOff` in `GameInterop`).
 
@@ -2502,3 +2503,8 @@ download) fails the install and nothing half-cached is used; `index.html` is the
 its `<base href>` after publishing, so its hash in the list is not that of the file served, and it is fetched with
 `cache: 'no-cache'` only. The cost: a corrupt `index.html` would not be caught by the worker. The other files, which carry
 the game, are. *Cost to change:* none (the workflow could write the hash after its sed, a later job).
+
+**D273. The title footer shows the build, not a version number.** It said "VERSION 0.1.0 · <commit>", but 0.1.0 is only the
+phone project's `Directory.Build.props` number while the Windows game is v0.9.0, so it misled. `GameInterop.VersionLine` now
+returns "BUILD <first 7 places of the commit>", or null (no footer) when the build has no commit (a development build).
+*Cost to change:* none.

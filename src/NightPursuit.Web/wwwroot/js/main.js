@@ -304,6 +304,8 @@ function applyUpdate() {
     sw.addEventListener('controllerchange', reload);
     waiting.addEventListener('statechange', () => { if (waiting.state === 'activated' || waiting.state === 'redundant') reload(); });
     waiting.postMessage('skip-waiting');
+    // Never stuck on UPDATING…: after 10 s without a reload the overlay shows its RELOAD button.
+    setTimeout(() => { if (!reloading) el('loading').classList.add('failed'); }, 10000);
 }
 
 // ------------------------------------------------------------------ keeping the screen on
