@@ -2,7 +2,7 @@
 
 // Imported with this module's own ?v= (the build's version), as main.js does.
 const V = new URL(import.meta.url).search;
-const [{ MOTION_MESSAGES }, { MIN_TEXT_PX, overflowing }] = await Promise.all([import(`./screens.js${V}`), import(`./menus.js${V}`)]);
+const [{ MOTION_MESSAGES, PAUSE_NOTES }, { MIN_TEXT_PX, overflowing }] = await Promise.all([import(`./screens.js${V}`), import(`./menus.js${V}`)]);
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -105,6 +105,10 @@ const under44 = r => r.width < 44 - 0.01 || r.height < 44 - 0.01;
 const hasText = node => [...node.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim());
 const nameOf = node => node.id || (typeof node.className === 'string' && node.className) || node.tagName;
 
+// The longest "why it paused" note (screens.js), drawn on the pause samples. (The RESTART note shows on the sample where
+// RESTART is grayed out.)
+const LONGEST_PAUSE_NOTE = Object.values(PAUSE_NOTES).reduce((a, b) => (b.length > a.length ? b : a));
+
 // What a menu is made of, for the overlap, off-screen, size and cut checks.
 const MENU_ITEMS = 'button, .m-title, .m-line, .m-notice, .m-note, .m-footer, .m-pre, .m-letters, .m-portrait, .m-label, .m-val, .m-sub';
 
@@ -118,7 +122,7 @@ const MENU_ITEMS = 'button, .m-title, .m-line, .m-notice, .m-note, .m-footer, .m
  *   text is fitted nothing is cut or overlaps or is off screen, every button is at least 44x44 (the initials keys are
  *   listed when smaller, as §6.2 allows on small screens) and no text is under 11 px.
  * Returns { size, problems, notes, hudTextPx, smallestTextPx, scales } (scales: each menu sample's fitted --k).
- * @param {object} app { game, view, controlIds, refreshLabels(), drawSample(model), restoreMenu() } from main.js
+ * @param {object} app { game, view, controlIds, refreshLabels(), drawSample(model, opts), restoreMenu() } from main.js
  */
 export function layoutCheck(app) {
     const { game, view } = app;
@@ -222,7 +226,7 @@ export function layoutCheck(app) {
     try {
         for (let s = 0; s < samples.length; s += 2) {
             const name = samples[s], model = JSON.parse(samples[s + 1]);
-            app.drawSample(model);
+            app.drawSample(model, { pauseNote: LONGEST_PAUSE_NOTE });   // the pause menu with its longest words
             scales[name] = parseFloat(menu.style.getPropertyValue('--k')) || 1;
             const boxes = [menu, ...menu.querySelectorAll('.fit')];
             for (const b of boxes)

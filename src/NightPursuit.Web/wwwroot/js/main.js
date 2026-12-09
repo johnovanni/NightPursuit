@@ -99,7 +99,7 @@ async function init() {
 
     window.nightLayoutCheck = () => layoutCheck({
         game, view, controlIds: CONTROL_IDS, refreshLabels,
-        drawSample: model => drawInto(el('menu'), model, menuOpts()),
+        drawSample: (model, extra) => drawInto(el('menu'), model, { ...menuOpts(), ...extra }),
         restoreMenu: () => {
             if (menu.model) showMenu();
             else el('menu').hidden = true;

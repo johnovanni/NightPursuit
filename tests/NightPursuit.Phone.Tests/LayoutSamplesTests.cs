@@ -49,5 +49,9 @@ public class LayoutSamplesTests
         Assert.Equal("THE SILENT SWITCH MUTES IT", settings.Settings[0].Line);
         Assert.NotNull(settings.Notice);
         Assert.Contains(Sample("pause-practice").Buttons, b => b.Id == "restart");
+        var fullest = Sample("pause-practice-respawning");
+        Assert.Equal(5, fullest.Buttons.Count);
+        Assert.False(fullest.Buttons.Single(b => b.Id == "restart").Enabled);   // the page adds its RESTART note
+        Assert.Equal(PhoneFlow.SoundFailedNotice, fullest.Notice);
     }
 }

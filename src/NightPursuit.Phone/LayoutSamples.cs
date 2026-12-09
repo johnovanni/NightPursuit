@@ -52,6 +52,15 @@ public static class LayoutSamples
         practicePaused.Session!.Pause();
         Frame(practicePaused);
         Add("pause-practice", practicePaused);
+        // The fullest pause menu: practice (five buttons), RESTART grayed out during a respawn (the page adds its note
+        // under it, and why it paused), and a notice.
+        var respawning = Flow(missions, new MemoryPhoneStore(), "proving-ground");
+        ToPlay(respawning);
+        respawning.Session!.Run.ForceStateForDiagnostics(RunState.Respawning, 3);
+        respawning.Session.Pause();
+        Frame(respawning);
+        respawning.SoundFailed();
+        Add("pause-practice-respawning", respawning);
 
         // Each result: complete with an extra car, failed, game over on the last car, all six, practice.
         var complete = Playing(missions, 0, 24_000, 3);

@@ -2357,6 +2357,8 @@ is bold white. *Cost to change:* one line in menus.js.
 **D263. The layout check draws the game's own screens.** `window.nightLayoutCheck()` gets its sample screens from C#
 (`LayoutSamples`: throwaway flows over in-memory stores, walked to each screen with its longest words, so nothing the
 player saved is touched) and draws each in the real `#menu` at the current size, then shows the real screen again.
-Initials keys under 44x44 are listed in `problems` (one line with their size), as the brief expects at 568x320. Menu text
+Initials keys under 44x44 are listed in `problems` (one line with their size), as the brief expects at 568x320. The
+pause samples are drawn with the longest "why it paused" note, and one practice pause has RESTART grayed out during a
+respawn (so the page's RESTART note shows) and the SOUND COULD NOT START notice: the fullest pause menu. Menu text
 is checked against 11 px (§6.2); the controls, the hold screen and the could-not-start page keep stage 1's 12 px.
 *Cost to change:* none (testing only).
